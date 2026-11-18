@@ -1,7 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { CODE_LENGTH, NAME_MAX_LENGTH } from '@bolge/shared';
 import { Logo } from '../components/Logo';
-import { getSavedServerUrl, isNativeApp, resolveServerUrl, setSavedServerUrl } from '../socket';
+import {
+  getAppPlatform,
+  getSavedServerUrl,
+  isIosSafariBrowser,
+  isNativeApp,
+  resolveServerUrl,
+  setSavedServerUrl,
+} from '../socket';
 import { useStore } from '../store';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -25,8 +32,10 @@ export function Home() {
   const [busy, setBusy] = useState(false);
   const [invited, setInvited] = useState(() => codeFromUrl().length === CODE_LENGTH);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [showIosHint, setShowIosHint] = useState(() => isIosSafariBrowser());
   const [serverInput, setServerInput] = useState(() => getSavedServerUrl() || resolveServerUrl() || '');
   const [showServerConfig, setShowServerConfig] = useState(() => isNativeApp() && !getSavedServerUrl());
+  const platform = getAppPlatform();
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -83,12 +92,27 @@ export function Home() {
         <ul className="home__facts" aria-label="Oyun özeti">
           <li>2–8 oyuncu + Botlar</li>
           <li>Özel güçler &amp; Seri sistemi</li>
-          <li>Çevrimiçi ya da tek cihazda</li>
+          <li>Web · Android · iOS</li>
         </ul>
         {installPrompt && (
-          <button className="btn btn--sm" onClick={onInstallApp} style={{ marginTop: 8 }}>
+          <button className="btn btn--sm" onClick={onInstallApp} style={{ marginTop: 6 }}>
             📲 Uygulamayı Cihaza Yükle
           </button>
+        )}
+        {showIosHint && (
+          <div className="ios-hint small">
+            <span>
+              🍏 iPhone/iPad&apos;e yüklemek için Safari&apos;de <b>Paylaş (↑)</b> → <b>Ana Ekrana Ekle</b>&apos;ye dokun.
+            </span>
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              onClick={() => setShowIosHint(false)}
+              aria-label="Kapat"
+            >
+              ✕
+            </button>
+          </div>
         )}
       </div>
 
@@ -101,7 +125,7 @@ export function Home() {
             maxLength={NAME_MAX_LENGTH}
             placeholder="ör. Ahmet"
             autoComplete="nickname"
-            autoFocus={!savedName}
+            autoFocus={!savedName && !isNativeApp()}
             onChange={(e) => setName(e.target.value)}
           />
         </label>
@@ -155,11 +179,17 @@ export function Home() {
               </button>
             ) : (
               <form className="field" onSubmit={onSaveServer}>
-                <span>🌐 Oyun Sunucusu Adresi (Mobil / Özel Sunucu)</span>
+                <span>
+                  🌐 Oyun Sunucusu Adresi ({platform === 'ios' ? 'iOS' : platform === 'android' ? 'Android' : 'Web'})
+                </span>
                 <div className="join-row">
                   <input
+                    type="url"
+                    inputMode="url"
+                    autoCapitalize="none"
+                    autoCorrect="off"
                     value={serverInput}
-                    placeholder="ör. https://oyun.onrender.com veya http://192.168.1.15:3001"
+                    placeholder="https://oyun.onrender.com veya http://192.168.1.15:3001"
                     onChange={(e) => setServerInput(e.target.value)}
                   />
                   <button className="btn btn--sm" type="submit">
@@ -167,8 +197,8 @@ export function Home() {
                   </button>
                 </div>
                 <small className="muted">
-                  Aynı Wi-Fi&apos;daki bilgisayara bağlanmak için bilgisayarın yerel IP adresini (ör.{' '}
-                  <code>http://192.168.1.15:3001</code>) veya bulut sunucu adresini gir.
+                  Bulut sunucu adresini (<code>https://…</code>) veya aynı Wi-Fi&apos;daki bilgisayarın IP adresini (
+                  <code>http://192.168.1.15:3001</code>) gir.
                 </small>
               </form>
             )}

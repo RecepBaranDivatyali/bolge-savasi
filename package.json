@@ -16,8 +16,12 @@
     "test": "npm run test -w shared",
     "typecheck": "tsc -p shared && tsc -p server && tsc -p client",
     "simulate": "npm run simulate -w server",
+    "assets": "node client/scripts/gen-assets.mjs && npx -w client capacitor-assets generate --android --ios --iconBackgroundColor '#0e1116' --iconBackgroundColorDark '#0e1116' --splashBackgroundColor '#0e1116' --splashBackgroundColorDark '#0e1116'",
     "android:sync": "npm run build -w client && npx -w client cap sync android",
-    "android:open": "npx -w client cap open android"
+    "android:open": "npx -w client cap open android",
+    "ios:sync": "npm run build -w client && npx -w client cap sync ios",
+    "ios:open": "npx -w client cap open ios",
+    "mobile:sync": "npm run build -w client && npx -w client cap sync"
   },
   "devDependencies": {
     "concurrently": "^9.1.0",

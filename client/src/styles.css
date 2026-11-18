@@ -2029,4 +2029,135 @@ input {
   color: var(--accent);
 }
 
+/* ─────────────────── Çoklu Platform (PC Web, Mobil Web, Android & iOS) Uyumu ─────────────────── */
+html,
+body {
+  overscroll-behavior-y: none;
+}
+
+.board,
+.cell,
+.btn,
+.power-btn,
+.target,
+.preset-btn,
+.segmented button {
+  touch-action: manipulation;
+}
+
+.board,
+.turn-banner,
+.coin-card {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* iOS Safari & WKWebView'da çentik (notch) ve alt çubuk güvenli alanları */
+.topbar {
+  padding-top: calc(10px + env(safe-area-inset-top));
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+}
+.conn-banner {
+  padding-top: calc(6px + env(safe-area-inset-top));
+}
+.home {
+  padding-top: calc(32px + env(safe-area-inset-top));
+  padding-bottom: calc(32px + env(safe-area-inset-bottom));
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+}
+.lobby__actions {
+  padding-bottom: calc(14px + env(safe-area-inset-bottom));
+}
+.game__main {
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+}
+.toasts {
+  bottom: calc(16px + env(safe-area-inset-bottom));
+}
+.results-fab {
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  right: calc(16px + env(safe-area-inset-right));
+}
+
+/* iOS Safari'de metin kutusuna dokununca sayfanın otomatik yakınlaşmasını engelle (min 16px) */
+.field input,
+.code-input,
+.local-add__input {
+  font-size: max(16px, 1rem);
+}
+
+.table-wrap {
+  -webkit-overflow-scrolling: touch;
+}
+
+.ios-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 390px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(76, 141, 255, 0.12);
+  border: 1px solid rgba(76, 141, 255, 0.35);
+  color: var(--text-2);
+  text-align: left;
+  line-height: 1.35;
+}
+.ios-hint b {
+  color: var(--text);
+}
+
+/* Dokunmatik ekranlarda kareye dokununca takılı kalan hover büyümesini önle */
+@media (hover: none) {
+  .cell--target:hover {
+    filter: none;
+    transform: none;
+  }
+}
+
+@media (max-width: 960px) {
+  body {
+    /* iOS Safari ve mobil WebView'da kaydırma takılmasını önle */
+    background-attachment: scroll;
+  }
+  .board {
+    width: min(100%, calc(48dvh * var(--ar)));
+  }
+}
+
+@media (max-width: 480px) {
+  .topbar {
+    gap: 8px;
+    padding-left: max(10px, env(safe-area-inset-left));
+    padding-right: max(10px, env(safe-area-inset-right));
+  }
+  .topbar__meta .chip:nth-child(2) {
+    display: none;
+  }
+  .power-grid {
+    grid-template-columns: 1fr;
+  }
+  .preset-grid {
+    grid-template-columns: 1fr;
+  }
+  .attack__actions {
+    grid-template-columns: 1fr;
+  }
+  .btn--lg {
+    min-height: 46px;
+  }
+  .coin-card--docked .coin-stage {
+    height: 110px;
+  }
+  .coin-card--docked .coin {
+    width: 82px;
+    height: 82px;
+  }
+}
+
+
 

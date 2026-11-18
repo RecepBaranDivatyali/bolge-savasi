@@ -2,8 +2,20 @@
   "appId": "com.bolgesavasi.game",
   "appName": "Territory War",
   "webDir": "dist",
+  "backgroundColor": "#0e1116",
   "server": {
     "cleartext": true,
-    "androidScheme": "http"
+    "androidScheme": "http",
+    "iosScheme": "capacitor"
+  },
+  "android": {
+    "backgroundColor": "#0e1116",
+    "allowMixedContent": true
+  },
+  "ios": {
+    "backgroundColor": "#0e1116",
+    "contentInset": "never",
+    "allowsLinkPreview": false,
+    "scrollEnabled": true
   }
 }

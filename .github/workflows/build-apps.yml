@@ -1,0 +1,95 @@
+name: Build Web, Android & iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      server_url:
+        description: 'Canlı sunucu adresi (ör. https://territory-war.onrender.com)'
+        required: false
+        default: ''
+  push:
+    branches: [main, master]
+
+jobs:
+  web-and-tests:
+    name: Web (PC & Mobil PWA) + Testler
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --include=dev
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+        env:
+          VITE_SERVER_URL: ${{ github.event.inputs.server_url }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: territory-war-web-dist
+          path: client/dist
+
+  android:
+    name: Android (APK & Google Play AAB)
+    runs-on: ubuntu-latest
+    needs: web-and-tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci --include=dev
+      - run: npm run android:sync
+        env:
+          VITE_SERVER_URL: ${{ github.event.inputs.server_url }}
+      - name: Build Debug APK & Release AAB
+        working-directory: client/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug bundleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: territory-war-android
+          path: |
+            client/android/app/build/outputs/apk/debug/app-debug.apk
+            client/android/app/build/outputs/bundle/release/app-release.aab
+
+  ios:
+    name: Apple iOS (Xcode Build)
+    runs-on: macos-15
+    needs: web-and-tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --include=dev
+      - run: npm run ios:sync
+        env:
+          VITE_SERVER_URL: ${{ github.event.inputs.server_url }}
+      - name: Build iOS App (Unsigned Archive for Sideload / Simulator)
+        working-directory: client/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -r territory-war-ios-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: territory-war-ios
+          path: client/ios/App/territory-war-ios-unsigned.ipa

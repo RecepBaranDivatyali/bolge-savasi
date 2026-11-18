@@ -1,19 +1,63 @@
 const SOUND_KEY = 'bolge:muted';
 
 let ctx: AudioContext | null = null;
+let unlocked = false;
 
-function getCtx(): AudioContext | null {
-  if (isSoundMuted()) return null;
+function createAudioCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   if (!ctx) {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return null;
     ctx = new AudioCtx();
   }
-  if (ctx.state === 'suspended') {
-    ctx.resume().catch(() => {});
-  }
   return ctx;
+}
+
+/** iOS Safari ve iOS WKWebView'da ses motorunu ilk kullanıcı dokunuşunda uyandırır. */
+function unlockAudioOnGesture() {
+  if (unlocked || isSoundMuted()) return;
+  const c = createAudioCtx();
+  if (!c) return;
+  if (c.state === 'suspended') {
+    c.resume().catch(() => {});
+  }
+  try {
+    const buf = c.createBuffer(1, 1, 22050);
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    src.connect(c.destination);
+    src.start(0);
+    unlocked = true;
+  } catch {
+    /* ignore */
+  }
+}
+
+if (typeof window !== 'undefined') {
+  const opts = { passive: true } as const;
+  const onFirstGesture = () => {
+    unlockAudioOnGesture();
+    if (unlocked) {
+      window.removeEventListener('touchstart', onFirstGesture);
+      window.removeEventListener('pointerdown', onFirstGesture);
+      window.removeEventListener('keydown', onFirstGesture);
+    }
+  };
+  window.addEventListener('touchstart', onFirstGesture, opts);
+  window.addEventListener('pointerdown', onFirstGesture, opts);
+  window.addEventListener('keydown', onFirstGesture, opts);
+}
+
+function getCtx(): AudioContext | null {
+  if (isSoundMuted()) return null;
+  const c = createAudioCtx();
+  if (!c) return null;
+  if (c.state === 'suspended') {
+    c.resume().catch(() => {});
+  }
+  return c;
 }
 
 export function isSoundMuted(): boolean {
