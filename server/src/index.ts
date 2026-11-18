@@ -16,9 +16,7 @@ interface SocketData {
 type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>;
 
 // Üretimde barındırma platformunun verdiği PORT; geliştirmede Vite proxy'sinin beklediği 3001.
-const PORT = Number(
-  process.env.SERVER_PORT ?? (process.env.NODE_ENV === 'production' ? process.env.PORT : undefined) ?? 3001,
-);
+const PORT = Number(process.env.SERVER_PORT ?? process.env.PORT ?? 3001);
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const clientDist = resolve(__dirname, '../../client/dist');
 

@@ -19,7 +19,7 @@ export function Game() {
   const room = useStore((s) => s.room)!;
   const soundMuted = useStore((s) => s.soundMuted);
   const game = room.game!;
-  const { propose, pass, leaveRoom, toast, toggleSound, sendDraft } = useStore.getState();
+  const { propose, pass, leaveRoom, backToLobby, toast, toggleSound, sendDraft } = useStore.getState();
   // Tek cihazda çoklu oyuncu: sıra bu cihazdaki hangi oyuncudaysa tahta onun gözünden gösterilir
   const { me: self, mine, acting: me } = useSeatControl();
   const bySeat = usePlayersBySeat();
@@ -82,22 +82,6 @@ export function Game() {
     return planAttack(owners, w, h, mySeat, { defenderSeat: defender, cells: selected }, opts);
   }, [planning, defender, mySeat, mode, amount, selected, owners, w, h, me?.streak, me?.luckyActive, defPlayer?.streak, defPlayer?.shielded]);
 
-  // Biz blok seçerken diğer oyuncuların da haritada canlı görmesi için taslağı sunucuya gönder
-  useEffect(() => {
-    if (!planning) return;
-    if (defender === null) {
-      sendDraft(null);
-      return;
-    }
-    if (mode === 'amount') {
-      sendDraft({ defenderSeat: defender, amount });
-    } else if (selected.length > 0) {
-      sendDraft({ defenderSeat: defender, cells: selected });
-    } else {
-      sendDraft(null);
-    }
-  }, [planning, defender, mode, amount, selected, sendDraft]);
-
   /** Kendi bölgemden, seçili kareler üzerinden ulaşılamayan seçimleri ayıkla. */
   const prune = useCallback(
     (cells: number[]) => {
@@ -113,6 +97,28 @@ export function Game() {
     },
     [owners, w, h, mySeat],
   );
+
+  // Sabotaj gibi haritayı değiştiren bir güç kullanıldığında artık hedefe ait olmayan seçili kareleri temizle
+  useEffect(() => {
+    if (defender === null) return;
+    setSelected((prev) => (prev.length ? prune(prev.filter((c) => owners[c] === defender)) : prev));
+  }, [game.changeId, defender, owners, prune]);
+
+  // Biz blok seçerken diğer oyuncuların da haritada canlı görmesi için taslağı sunucuya gönder
+  useEffect(() => {
+    if (!planning) return;
+    if (defender === null) {
+      sendDraft(null);
+      return;
+    }
+    if (mode === 'amount') {
+      sendDraft({ defenderSeat: defender, amount });
+    } else if (selected.length > 0) {
+      sendDraft({ defenderSeat: defender, cells: selected });
+    } else {
+      sendDraft(null);
+    }
+  }, [planning, defender, mode, amount, selected, me?.luckyActive, defPlayer?.shielded, defPlayer?.streak, sendDraft]);
 
   const onCellClick = useCallback(
     (i: number) => {
@@ -231,7 +237,14 @@ export function Game() {
         <section className="game__board">
           <TurnBanner />
           {mine.length > 0 && mine.every((p) => p.eliminated) && room.phase === 'playing' && (
-            <div className="spectator-banner">💀 Elendin — izleyici modundasın. Oyunu izlemeye devam edebilirsin.</div>
+            <div className="spectator-banner row between">
+              <span>💀 Elendin — izleyici modundasın. Oyunu izlemeye devam edebilirsin.</span>
+              {self?.isHost && !room.players.some((p) => !p.botDifficulty && !p.eliminated && !p.left) && (
+                <button className="btn btn--sm" onClick={() => backToLobby()}>
+                  Lobiye dön
+                </button>
+              )}
+            </div>
           )}
           <div className="board-wrap" style={{ '--ar': w / h } as React.CSSProperties}>
             <Board

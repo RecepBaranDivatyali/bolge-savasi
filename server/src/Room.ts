@@ -79,7 +79,7 @@ const BOT_STEP_MS = Number(process.env.FLIP_MS ? 30 : 750);
 const BOT_NAMES: Record<BotDifficulty, readonly string[]> = {
   easy: ['Er Tayfun', 'Gözcü Mert', 'Çaylak Efe', 'Nöbetçi Alp'],
   normal: ['Yüzbaşı Bora', 'Komutan Defne', 'Taktikçi Kaan', 'Sancaktar Ela'],
-  hard: ['Mareşal Demir', 'Kuzey Kurdu', 'Gölge Han', 'Fırtına Аlfa'],
+  hard: ['Mareşal Demir', 'Kuzey Kurdu', 'Gölge Han', 'Fırtına Alfa'],
 };
 
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
@@ -407,7 +407,8 @@ export class Room {
   }
 
   backToLobby(playerId: string): Result {
-    if (this.phase !== 'finished') return fail('Oyun henüz bitmedi.');
+    const anyHumanAlive = this.players.some((p) => p.botDifficulty === null && this.isActive(p));
+    if (this.phase !== 'finished' && anyHumanAlive) return fail('Oyun henüz bitmedi.');
     if (playerId !== this.hostId) return fail('Sadece oda kurucusu lobiye döndürebilir.');
     this.clearTimers();
     for (const p of this.players.filter((x) => x.left || !this.isOnline(x))) this.removePlayer(p.id);
@@ -603,10 +604,12 @@ export class Room {
 
   private scheduleBotStep(delayMs = BOT_STEP_MS) {
     if (this.botTimer) clearTimeout(this.botTimer);
+    const anyHumanAlive = this.players.some((p) => p.botDifficulty === null && this.isActive(p));
+    const effectiveDelay = anyHumanAlive ? delayMs : Math.max(25, Math.round(delayMs * 0.35));
     this.botTimer = setTimeout(() => {
       this.botTimer = null;
       this.runBotStep();
-    }, delayMs);
+    }, effectiveDelay);
   }
 
   private runBotStep() {
@@ -753,6 +756,15 @@ export class Room {
       player.luckyActive = true;
       player.stats.powersUsed++;
       this.pushLog({ kind: 'power', a: this.actor(player), power: 'lucky' });
+      if (g.draft) {
+        this.draft(
+          player.id,
+          g.draft.mode === 'cells'
+            ? { defenderSeat: g.draft.defenderSeat, cells: g.draft.winCells }
+            : { defenderSeat: g.draft.defenderSeat, amount: g.draft.requested },
+        );
+        return OK;
+      }
       this.changed();
       return OK;
     }
@@ -818,6 +830,15 @@ export class Room {
         target: this.actor(target),
         stolenCells: stolen.length,
       });
+      if (g.draft) {
+        const prev = g.draft;
+        g.draft = null;
+        this.draft(player.id, {
+          defenderSeat: prev.defenderSeat,
+          amount: Math.min(prev.requested, countCells(g.owners, prev.defenderSeat)),
+        });
+        return OK;
+      }
       this.changed();
       return OK;
     }
