@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Territory War</string>
+    <string name="title_activity_main">Territory War</string>
+    <string name="package_name">com.bolgesavasi.game</string>
+    <string name="custom_url_scheme">com.bolgesavasi.game</string>
+</resources>

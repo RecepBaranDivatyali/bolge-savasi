@@ -1,0 +1,21 @@
+{
+  "name": "Territory War - Bölge Savaşı",
+  "short_name": "Territory War",
+  "description": "Çok oyunculu, sıra tabanlı ızgara bölge ele geçirme ve strateji oyunu.",
+  "lang": "tr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0e1116",
+  "theme_color": "#0e1116",
+  "categories": ["games", "strategy"],
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

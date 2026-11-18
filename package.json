@@ -1,0 +1,26 @@
+{
+  "name": "bolge-savasi",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Çok oyunculu, sıra tabanlı ızgara bölge ele geçirme oyunu",
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,client -c blue,magenta \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w client",
+    "start": "npm run start -w server",
+    "test": "npm run test -w shared",
+    "typecheck": "tsc -p shared && tsc -p server && tsc -p client",
+    "simulate": "npm run simulate -w server",
+    "android:sync": "npm run build -w client && npx -w client cap sync android",
+    "android:open": "npx -w client cap open android"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "typescript": "^5.6.3"
+  }
+}

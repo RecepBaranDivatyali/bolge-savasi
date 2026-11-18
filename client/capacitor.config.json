@@ -1,0 +1,9 @@
+{
+  "appId": "com.bolgesavasi.game",
+  "appName": "Territory War",
+  "webDir": "dist",
+  "server": {
+    "cleartext": true,
+    "androidScheme": "http"
+  }
+}

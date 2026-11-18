@@ -1,0 +1,12 @@
+# Render Blueprint: tek servis hem WebSocket sunucusunu hem arayüzü yayınlar.
+services:
+  - type: web
+    name: territory-war
+    runtime: node
+    plan: free
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
