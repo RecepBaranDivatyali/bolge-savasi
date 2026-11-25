@@ -1,7 +1,7 @@
 {
   "name": "bolge-savasi",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Çok oyunculu, sıra tabanlı ızgara bölge ele geçirme oyunu",
   "type": "module",
   "workspaces": [
@@ -21,7 +21,9 @@
     "android:open": "npx -w client cap open android",
     "ios:sync": "npm run build -w client && npx -w client cap sync ios",
     "ios:open": "npx -w client cap open ios",
-    "mobile:sync": "npm run build -w client && npx -w client cap sync"
+    "mobile:sync": "npm run build -w client && npx -w client cap sync",
+    "release:android": "node scripts/build-release.mjs",
+    "release:android:bump": "node scripts/build-release.mjs --bump"
   },
   "devDependencies": {
     "concurrently": "^9.1.0",
