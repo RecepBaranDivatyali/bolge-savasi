@@ -1,7 +1,7 @@
 {
   "name": "bolge-savasi",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Çok oyunculu, sıra tabanlı ızgara bölge ele geçirme oyunu",
   "type": "module",
   "workspaces": [

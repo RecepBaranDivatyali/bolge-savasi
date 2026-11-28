@@ -34,7 +34,7 @@ export function Home() {
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showIosHint, setShowIosHint] = useState(() => isIosSafariBrowser());
   const [serverInput, setServerInput] = useState(() => getSavedServerUrl() || resolveServerUrl() || '');
-  const [showServerConfig, setShowServerConfig] = useState(() => isNativeApp() && !getSavedServerUrl());
+  const [showServerConfig, setShowServerConfig] = useState(false);
   const platform = getAppPlatform();
 
   useEffect(() => {

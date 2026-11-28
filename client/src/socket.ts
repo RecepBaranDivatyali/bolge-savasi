@@ -5,6 +5,8 @@ export type GameSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 export type AppPlatform = 'android' | 'ios' | 'web';
 
 const SERVER_URL_KEY = 'bolge:serverUrl';
+/** Mobil uygulamalar (Android APK / Google Play / iOS) varsayılan olarak bu canlı sunucuya bağlanır. */
+export const DEFAULT_CLOUD_SERVER_URL = 'https://territory-war-idc5.onrender.com';
 
 interface CapacitorGlobal {
   isNativePlatform?: () => boolean;
@@ -53,9 +55,8 @@ export function resolveServerUrl(): string | undefined {
   const envUrl = import.meta.env.VITE_SERVER_URL?.trim();
   if (envUrl) return envUrl;
   const platform = getAppPlatform();
-  // Android emülatörde ana makine 10.0.2.2, iOS simülatörde localhost'tur
-  if (platform === 'android') return 'http://10.0.2.2:3001';
-  if (platform === 'ios') return 'http://localhost:3001';
+  // Android & iOS uygulamaları açılır açılmaz doğrudan canlı bulut sunucusuna bağlanır
+  if (platform === 'android' || platform === 'ios') return DEFAULT_CLOUD_SERVER_URL;
   return undefined;
 }
 
