@@ -18,13 +18,15 @@ export const DEFAULT_CELLS_PER_PLAYER = 20;
 export const TURN_SECONDS_OPTIONS = [0, 30, 45, 60, 90] as const;
 export const DEFAULT_TURN_SECONDS = 30;
 
-export const MAP_PRESET_OPTIONS = ['classic', 'lakes', 'bridges'] as const;
+export const MAP_PRESET_OPTIONS = ['classic', 'lakes', 'bridges', 'islands', 'fortress'] as const;
 export const DEFAULT_MAP_PRESET = 'classic';
 
 export const MAP_PRESET_LABELS = {
   classic: { name: 'Klasik Kıta', desc: 'Tek parça bitişik ana kara' },
   lakes: { name: 'Göller Bölgesi', desc: 'İç denizler ve dar geçitler' },
   bridges: { name: 'Boğazlar & Köprüler', desc: 'Kanallarla ayrılmış stratejik boğazlar' },
+  islands: { name: 'Takımadalar', desc: 'Kıyıları oyulmuş yarımadalar ve ince geçitler' },
+  fortress: { name: 'Kale Surları', desc: 'Hendeklerle çevrili merkez kale ve dar kapılar' },
 } as const;
 
 export const BOT_DIFFICULTY_LABELS = {

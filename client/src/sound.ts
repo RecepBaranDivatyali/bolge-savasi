@@ -104,6 +104,15 @@ function tone(
   osc.stop(start + duration + 0.02);
 }
 
+function haptic(pattern: number | number[]) {
+  if (typeof navigator === 'undefined' || isSoundMuted()) return;
+  try {
+    navigator.vibrate?.(pattern);
+  } catch {
+    /* ignore */
+  }
+}
+
 /** Kare seçimi / buton tıklaması */
 export function playClick() {
   tone(520, 0.06, 'triangle', 0.08, 0, 680);
@@ -113,6 +122,7 @@ export function playClick() {
 export function playTurnStart() {
   tone(440, 0.11, 'sine', 0.1, 0);
   tone(660, 0.16, 'sine', 0.11, 0.09);
+  haptic(18);
 }
 
 /** Özel güç kullanıldığında */
@@ -120,6 +130,21 @@ export function playPowerSound() {
   tone(330, 0.12, 'triangle', 0.12, 0, 520);
   tone(520, 0.14, 'triangle', 0.13, 0.09, 780);
   tone(780, 0.22, 'sine', 0.14, 0.18, 1040);
+  haptic([15, 30, 20]);
+}
+
+/** Sabotaj patlaması */
+export function playSabotageSound() {
+  tone(220, 0.16, 'sawtooth', 0.12, 0, 95);
+  tone(150, 0.24, 'square', 0.09, 0.07, 62);
+  haptic([25, 25, 40]);
+}
+
+/** Demir Kalkan kırıldığında */
+export function playShieldBreak() {
+  tone(920, 0.09, 'triangle', 0.11, 0, 420);
+  tone(640, 0.16, 'sawtooth', 0.08, 0.06, 210);
+  haptic([20, 20, 25]);
 }
 
 /** Yazı-tura havaya atıldığında */
@@ -127,6 +152,7 @@ export function playCoinSpin() {
   for (let i = 0; i < 6; i++) {
     tone(900 + i * 95, 0.055, 'sine', 0.07, i * 0.14);
   }
+  haptic(14);
 }
 
 /** Saldırı kazanıldığında (streak varsa daha coşkulu) */
@@ -135,16 +161,19 @@ export function playAttackWin(streak = 1) {
   tone(523.25 + boost, 0.12, 'triangle', 0.13, 0);
   tone(659.25 + boost, 0.14, 'triangle', 0.14, 0.1);
   tone(783.99 + boost, 0.26, 'triangle', 0.16, 0.2);
+  haptic([18, 24, 30]);
 }
 
 /** Saldırı kaybedildiğinde */
 export function playAttackLose() {
   tone(340, 0.16, 'sawtooth', 0.09, 0, 280);
   tone(250, 0.28, 'sawtooth', 0.1, 0.14, 170);
+  haptic([35, 30, 35]);
 }
 
 /** Oyun bittiğinde zafer melodisi */
 export function playVictory() {
   const notes = [523.25, 659.25, 783.99, 1046.5];
   notes.forEach((n, i) => tone(n, 0.22, 'triangle', 0.14, i * 0.12));
+  haptic([25, 40, 25, 40, 60]);
 }

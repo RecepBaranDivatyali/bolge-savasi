@@ -9,13 +9,15 @@ export function App() {
   const session = useStore((s) => s.session);
   const restoring = useStore((s) => s.restoring);
   const connected = useStore((s) => s.connected);
+  const lang = useStore((s) => s.lang);
+  const tr = lang === 'tr';
 
   let screen;
   if (restoring || (session && !room && connected) || (room && !session)) {
     screen = (
       <div className="splash">
         <div className="spinner" />
-        <p>Odaya bağlanılıyor…</p>
+        <p>{tr ? 'Odaya bağlanılıyor…' : 'Connecting to room…'}</p>
       </div>
     );
   } else if (!room || !session) {
@@ -28,7 +30,11 @@ export function App() {
 
   return (
     <>
-      {!connected && <div className="conn-banner">Sunucu bağlantısı yok — yeniden bağlanılıyor…</div>}
+      {!connected && (
+        <div className="conn-banner">
+          {tr ? 'Sunucu bağlantısı yok — yeniden bağlanılıyor…' : 'Disconnected from server — reconnecting…'}
+        </div>
+      )}
       {screen}
       <Toasts />
     </>

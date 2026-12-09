@@ -4,6 +4,8 @@ import { ColorDot } from './PlayerName';
 
 export function Leaderboard() {
   const room = useStore((s) => s.room)!;
+  const lang = useStore((s) => s.lang);
+  const tr = lang === 'tr';
   const game = room.game!;
   const counts = useCounts();
   const me = useMe();
@@ -19,8 +21,10 @@ export function Leaderboard() {
   return (
     <section className="card leaderboard">
       <div className="card__head">
-        <h2>Skor tablosu</h2>
-        <span className="muted small">{total} kare</span>
+        <h2>{tr ? 'Skor tablosu' : 'Leaderboard'}</h2>
+        <span className="muted small">
+          {total} {tr ? 'kare' : 'cells'}
+        </span>
       </div>
       <ol className="lb">
         {rows.map((p, i) => {
@@ -36,35 +40,41 @@ export function Leaderboard() {
               <span className="lb__name">
                 {p.botDifficulty && '🤖 '}
                 {p.name}
-                {p.id === me?.id && <span className="tag">sen</span>}
-                {me && p.controllerId === me.id && <span className="tag">bu cihaz</span>}
+                {p.id === me?.id && <span className="tag">{tr ? 'sen' : 'you'}</span>}
+                {me && p.controllerId === me.id && <span className="tag">{tr ? 'bu cihaz' : 'local'}</span>}
                 {!p.eliminated && p.shielded && (
-                  <span className="tag tag--shield" title="Demir Kalkan aktif">
+                  <span className="tag tag--shield" title={tr ? 'Demir Kalkan aktif' : 'Iron Shield active'}>
                     🛡️
                   </span>
                 )}
                 {!p.eliminated && p.streak > 0 && (
-                  <span className="tag tag--streak" title={`${p.streak} galibiyet serisi`}>
+                  <span className="tag tag--streak" title={tr ? `${p.streak} galibiyet serisi` : `${p.streak} win streak`}>
                     🔥{p.streak}
                   </span>
                 )}
                 {!p.eliminated && (
-                  <span className="tag tag--energy" title={`${p.energy} enerji`}>
+                  <span className="tag tag--energy" title={tr ? `${p.energy} enerji` : `${p.energy} energy`}>
                     ⚡{p.energy}
                   </span>
                 )}
                 {p.left ? (
-                  <span className="tag tag--warn">ayrıldı</span>
+                  <span className="tag tag--warn">{tr ? 'ayrıldı' : 'left'}</span>
                 ) : !p.connected ? (
-                  <span className="tag tag--warn">bağlantı yok</span>
+                  <span className="tag tag--warn">{tr ? 'bağlantı yok' : 'offline'}</span>
                 ) : null}
               </span>
               {canKick(p) && (
                 <button
                   className="lb__kick"
-                  title={`${p.name} oyuncusunu at`}
-                  aria-label={`${p.name} oyuncusunu at`}
-                  onClick={() => confirm(`${p.name} oyundan atılsın mı? Sırası hep atlanır, bölgesi haritada kalır.`) && kick(p.id)}
+                  title={tr ? `${p.name} oyuncusunu at` : `Kick ${p.name}`}
+                  aria-label={tr ? `${p.name} oyuncusunu at` : `Kick ${p.name}`}
+                  onClick={() =>
+                    confirm(
+                      tr
+                        ? `${p.name} oyundan atılsın mı? Sırası hep atlanır, bölgesi haritada kalır.`
+                        : `Kick ${p.name}? Their turns will be skipped while their territory remains on the map.`,
+                    ) && kick(p.id)
+                  }
                 >
                   ✕
                 </button>

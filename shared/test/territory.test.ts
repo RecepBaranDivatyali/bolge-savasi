@@ -230,18 +230,21 @@ describe('computeWinOdds (küçüklük + streak + özel güçler)', () => {
   });
 });
 
-describe('generateMap presets (lakes & bridges)', () => {
+describe('generateMap presets (lakes, bridges, islands, fortress)', () => {
   for (const preset of MAP_PRESET_OPTIONS) {
     if (preset === 'classic') continue;
-    for (const n of [2, 4, 6, 8]) {
-      it(`${preset} - ${n} oyuncu: eşit kare, tek parça ve bağlı kara`, () => {
-        const seats = Array.from({ length: n }, (_, i) => i);
-        const { width, height, owners } = generateMap(seats, 20, preset);
-        for (const s of seats) expect(countCells(owners, s)).toBe(20);
-        assertAllContiguous(owners, width, height, seats);
-        const land = owners.map((o, i) => (o >= 0 ? i : -1)).filter((i) => i >= 0);
-        expect(isConnected(land, width, height)).toBe(true);
-      });
+    for (const n of [2, 3, 4, 6, 8]) {
+      for (const cpp of [12, 20]) {
+        it(`${preset} - ${n} oyuncu, ${cpp} kare: eşit kare, tek parça ve bağlı kara`, () => {
+          const seats = Array.from({ length: n }, (_, i) => i);
+          const { width, height, owners } = generateMap(seats, cpp, preset);
+          for (const s of seats) expect(countCells(owners, s)).toBe(cpp);
+          assertAllContiguous(owners, width, height, seats);
+          const land = owners.map((o, i) => (o >= 0 ? i : -1)).filter((i) => i >= 0);
+          expect(isConnected(land, width, height)).toBe(true);
+          for (const s of seats) expect(adjacentSeats(owners, width, height, s).length).toBeGreaterThan(0);
+        });
+      }
     }
   }
 });

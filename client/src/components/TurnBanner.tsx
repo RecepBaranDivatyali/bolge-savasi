@@ -1,9 +1,12 @@
 import { useCountdown, usePlayersBySeat, useSeatControl } from '../hooks/useGame';
+import { fmtPct } from '../i18n';
 import { useStore } from '../store';
 import { PlayerName } from './PlayerName';
 
 export function TurnBanner() {
   const room = useStore((s) => s.room)!;
+  const lang = useStore((s) => s.lang);
+  const tr = lang === 'tr';
   const game = room.game!;
   const { me, mine: myPlayers } = useSeatControl();
   const bySeat = usePlayersBySeat();
@@ -20,23 +23,34 @@ export function TurnBanner() {
   let status: React.ReactNode;
   if (game.stage === 'planning') {
     if (mine) {
-      status = 'Hedefini ve miktarını seç';
+      status = tr ? 'Hedefini ve miktarını seç' : 'Pick a target and claim amount';
     } else if (game.draft && defender) {
-      status = (
+      status = tr ? (
         <>
-          🎯 <PlayerName seat={defender.seat} name={defender.name} /> bölgesinden <b>{game.draft.winCells.length}</b> kare
-          seçiyor (%{game.draft.odds.total} şans)…
+          🎯 <PlayerName seat={defender.seat} name={defender.name} /> bölgesinden <b>{game.draft.winCells.length}</b>{' '}
+          kare seçiyor ({fmtPct(game.draft.odds.total, lang)} şans)…
+        </>
+      ) : (
+        <>
+          🎯 Targeting <b>{game.draft.winCells.length}</b> {game.draft.winCells.length === 1 ? 'cell' : 'cells'} from{' '}
+          <PlayerName seat={defender.seat} name={defender.name} /> ({fmtPct(game.draft.odds.total, lang)})…
         </>
       );
     } else {
-      status = 'Komşularını inceliyor, hedef seçiyor…';
+      status = tr ? 'Komşularını inceliyor, hedef seçiyor…' : 'Scouting borders and choosing a target…';
     }
   } else if (activeAttack && defender) {
-    status = (
+    status = tr ? (
       <>
-        ⚔️ <PlayerName seat={defender.seat} name={defender.name} /> oyuncusundan <b>{activeAttack.winCells.length}</b> kare
-        istiyor (%{activeAttack.odds.total} şans)
+        ⚔️ <PlayerName seat={defender.seat} name={defender.name} /> oyuncusundan <b>{activeAttack.winCells.length}</b>{' '}
+        kare istiyor ({fmtPct(activeAttack.odds.total, lang)} şans)
         {game.stage === 'calling' ? ' — yazı tura seçiliyor…' : ' — para havada!'}
+      </>
+    ) : (
+      <>
+        ⚔️ Claiming <b>{activeAttack.winCells.length}</b> {activeAttack.winCells.length === 1 ? 'cell' : 'cells'} from{' '}
+        <PlayerName seat={defender.seat} name={defender.name} /> ({fmtPct(activeAttack.odds.total, lang)})
+        {game.stage === 'calling' ? ' — calling coin flip…' : ' — coin in the air!'}
       </>
     );
   }
@@ -51,28 +65,42 @@ export function TurnBanner() {
   return (
     <div className={`turn-banner ${mine ? 'is-mine' : ''}`} style={{ '--pc': current.color } as React.CSSProperties}>
       <div className="turn-banner__who">
-        <span className="turn-banner__label">Tur {game.turnNumber}</span>
+        <span className="turn-banner__label">
+          {tr ? `Tur ${game.turnNumber}` : `Turn ${game.turnNumber}`}
+        </span>
         <strong>
           {isSelf ? (
-            'Senin sıran!'
+            tr ? (
+              'Senin sıran!'
+            ) : (
+              'Your turn!'
+            )
           ) : (
             <>
               <PlayerName seat={current.seat} name={current.name} />
-              {mine && ' — sıra sende!'}
+              {mine && (tr ? ' — sıra sende!' : ' — your turn!')}
             </>
           )}
         </strong>
         <span className="turn-banner__status">{status}</span>
       </div>
-      <ol className="turn-order" aria-label="Sıra düzeni">
+      <ol className="turn-order" aria-label={tr ? 'Sıra düzeni' : 'Turn order'}>
         {order.map((p, i) => (
-          <li key={p.id} className={i === 0 ? 'is-now' : ''} style={{ '--pc': p.color } as React.CSSProperties} title={p.name}>
-            {p.name.slice(0, 1).toLocaleUpperCase('tr')}
+          <li
+            key={p.id}
+            className={i === 0 ? 'is-now' : ''}
+            style={{ '--pc': p.color } as React.CSSProperties}
+            title={p.name}
+          >
+            {p.name.slice(0, 1).toLocaleUpperCase(lang)}
           </li>
         ))}
       </ol>
       {remaining !== null && total > 0 && (
-        <div className={`timer ${low ? 'is-low' : ''}`} aria-label={`${Math.ceil(remaining)} saniye kaldı`}>
+        <div
+          className={`timer ${low ? 'is-low' : ''}`}
+          aria-label={tr ? `${Math.ceil(remaining)} saniye kaldı` : `${Math.ceil(remaining)} seconds left`}
+        >
           <svg viewBox="0 0 36 36">
             <circle className="timer__track" cx="18" cy="18" r="15.5" />
             <circle

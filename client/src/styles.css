@@ -2159,5 +2159,23 @@ body {
   }
 }
 
+.home {
+  position: relative;
+}
+.home__lang {
+  position: absolute;
+  top: calc(14px + env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+}
+.lang-toggle {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  min-width: 58px;
+}
+.preset-grid {
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+}
+
+
 
 

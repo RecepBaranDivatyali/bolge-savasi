@@ -1,9 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import {
-  BOT_DIFFICULTY_LABELS,
   CELLS_PER_PLAYER_OPTIONS,
   COMEBACK_THRESHOLD,
-  MAP_PRESET_LABELS,
   MAP_PRESET_OPTIONS,
   MAX_PLAYERS,
   MIN_PLAYERS,
@@ -12,15 +10,19 @@ import {
   generateMap,
   type BotDifficulty,
 } from '@bolge/shared';
+import { LangToggle } from '../components/LangToggle';
 import { Logo } from '../components/Logo';
 import { ColorDot } from '../components/PlayerName';
 import { useMe } from '../hooks/useGame';
+import { BOT_DIFFICULTY_TEXT, MAP_PRESET_TEXT } from '../i18n';
 import { playClick } from '../sound';
 import { useStore } from '../store';
 
 export function Lobby() {
   const room = useStore((s) => s.room)!;
   const soundMuted = useStore((s) => s.soundMuted);
+  const lang = useStore((s) => s.lang);
+  const tr = lang === 'tr';
   const {
     setReady,
     updateSettings,
@@ -55,11 +57,17 @@ export function Lobby() {
   const offline = room.players.filter((p) => !p.connected);
   const startBlocker =
     room.players.length < MIN_PLAYERS
-      ? `En az ${MIN_PLAYERS} oyuncu gerekli`
+      ? tr
+        ? `En az ${MIN_PLAYERS} oyuncu gerekli`
+        : `At least ${MIN_PLAYERS} players required`
       : offline.length
-        ? 'Bağlantısı kopuk oyuncu var'
+        ? tr
+          ? 'Bağlantısı kopuk oyuncu var'
+          : 'A player is disconnected'
         : notReady.length
-          ? `${notReady.length} oyuncu hazır değil`
+          ? tr
+            ? `${notReady.length} oyuncu hazır değil`
+            : `${notReady.length} player${notReady.length > 1 ? 's' : ''} not ready`
           : null;
 
   const mapSize = useMemo(() => {
@@ -76,21 +84,25 @@ export function Lobby() {
   const copy = async (text: string, what: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      toast(`${what} kopyalandı`, 'info');
+      toast(tr ? `${what} kopyalandı` : `${what} copied`, 'info');
     } catch {
-      toast('Kopyalanamadı, elle seç.');
+      toast(tr ? 'Kopyalanamadı, elle seç.' : 'Could not copy, select manually.');
     }
   };
   const share = async () => {
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'Territory War', text: `Territory War oyununa katıl! Kod: ${room.code}`, url: link });
+        await navigator.share({
+          title: 'Territory War',
+          text: tr ? `Territory War oyununa katıl! Kod: ${room.code}` : `Join my Territory War match! Code: ${room.code}`,
+          url: link,
+        });
         return;
       } catch {
-        /* iptal */
+        /* cancelled */
       }
     }
-    copy(link, 'Davet linki');
+    copy(link, tr ? 'Davet linki' : 'Invite link');
   };
 
   const onStart = async () => {
@@ -100,46 +112,58 @@ export function Lobby() {
     setStarting(false);
   };
 
+  const mapLabels = MAP_PRESET_TEXT[lang];
+  const botLabels = BOT_DIFFICULTY_TEXT[lang];
+
   return (
     <div className="lobby">
       <header className="topbar">
         <Logo />
         <div className="row gap">
+          <LangToggle />
           <button
             className="btn btn--ghost btn--sm"
             onClick={toggleSound}
-            title={soundMuted ? 'Sesi aç' : 'Sesi kapat'}
+            title={soundMuted ? (tr ? 'Sesi aç' : 'Unmute') : tr ? 'Sesi kapat' : 'Mute'}
           >
-            {soundMuted ? '🔇 Sessiz' : '🔊 Ses açık'}
+            {soundMuted ? (tr ? '🔇 Sessiz' : '🔇 Muted') : tr ? '🔊 Ses açık' : '🔊 Sound on'}
           </button>
           <button className="btn btn--ghost btn--sm" onClick={leaveRoom}>
-            Odadan çık
+            {tr ? 'Odadan çık' : 'Leave room'}
           </button>
         </div>
       </header>
 
       <div className="lobby__grid">
         <section className="card invite">
-          <span className="eyebrow">Davet kodu</span>
-          <button className="invite__code" onClick={() => copy(room.code, 'Kod')} title="Kopyala">
+          <span className="eyebrow">{tr ? 'Davet kodu' : 'Invite code'}</span>
+          <button
+            className="invite__code"
+            onClick={() => copy(room.code, tr ? 'Kod' : 'Code')}
+            title={tr ? 'Kopyala' : 'Copy'}
+          >
             {room.code.split('').map((ch, i) => (
               <span key={i}>{ch}</span>
             ))}
           </button>
           <div className="row gap">
-            <button className="btn btn--sm" onClick={() => copy(room.code, 'Kod')}>
-              Kodu kopyala
+            <button className="btn btn--sm" onClick={() => copy(room.code, tr ? 'Kod' : 'Code')}>
+              {tr ? 'Kodu kopyala' : 'Copy code'}
             </button>
             <button className="btn btn--sm" onClick={share}>
-              Linki paylaş
+              {tr ? 'Linki paylaş' : 'Share link'}
             </button>
           </div>
-          <p className="muted small">Arkadaşların bu kodu ana ekrana girerek katılabilir ya da bot ekleyerek hemen başlayabilirsin.</p>
+          <p className="muted small">
+            {tr
+              ? 'Arkadaşların bu kodu ana ekrana girerek katılabilir ya da bot ekleyerek hemen başlayabilirsin.'
+              : 'Friends can enter this code on the home screen to join, or add bots to start right away.'}
+          </p>
         </section>
 
         <section className="card players">
           <div className="card__head">
-            <h2>Oyuncular</h2>
+            <h2>{tr ? 'Oyuncular' : 'Players'}</h2>
             <span className="muted">
               {room.players.length}/{MAX_PLAYERS}
             </span>
@@ -150,56 +174,66 @@ export function Lobby() {
                 <ColorDot seat={p.seat} size={14} />
                 <span className="player-row__name">
                   {p.name}
-                  {p.id === me?.id && <span className="tag">sen</span>}
+                  {p.id === me?.id && <span className="tag">{tr ? 'sen' : 'you'}</span>}
                 </span>
-                {p.isHost && <span className="badge badge--host">👑 Kurucu</span>}
+                {p.isHost && <span className="badge badge--host">{tr ? '👑 Kurucu' : '👑 Host'}</span>}
                 {p.botDifficulty && (
-                  <span className="badge badge--bot" title="Yapay zeka oyuncusu">
-                    🤖 {BOT_DIFFICULTY_LABELS[p.botDifficulty]}
+                  <span className="badge badge--bot" title={tr ? 'Yapay zeka oyuncusu' : 'AI bot player'}>
+                    🤖 {botLabels[p.botDifficulty]}
                   </span>
                 )}
                 {p.controllerId && (
-                  <span className="badge" title="Aynı cihazdan oynayan oyuncu">
-                    📱 {p.controllerId === me?.id ? 'Bu cihaz' : 'Yerel'}
+                  <span className="badge" title={tr ? 'Aynı cihazdan oynayan oyuncu' : 'Pass-and-play local player'}>
+                    📱 {p.controllerId === me?.id ? (tr ? 'Bu cihaz' : 'This device') : tr ? 'Yerel' : 'Local'}
                   </span>
                 )}
                 {p.controllerId === me?.id && (
-                  <button className="btn btn--ghost btn--sm" onClick={() => removeLocal(p.id)} aria-label={`${p.name} oyuncusunu çıkar`}>
+                  <button
+                    className="btn btn--ghost btn--sm"
+                    onClick={() => removeLocal(p.id)}
+                    aria-label={tr ? `${p.name} oyuncusunu çıkar` : `Remove ${p.name}`}
+                  >
                     ✕
                   </button>
                 )}
                 {isHost && p.botDifficulty && (
-                  <button className="btn btn--ghost btn--sm" onClick={() => removeBot(p.id)} aria-label={`${p.name} botunu çıkar`}>
+                  <button
+                    className="btn btn--ghost btn--sm"
+                    onClick={() => removeBot(p.id)}
+                    aria-label={tr ? `${p.name} botunu çıkar` : `Remove bot ${p.name}`}
+                  >
                     ✕
                   </button>
                 )}
                 {isHost && p.id !== me?.id && p.controllerId !== me?.id && !p.botDifficulty && (
                   <button
                     className="btn btn--ghost btn--sm btn--danger"
-                    onClick={() => confirm(`${p.name} odadan atılsın mı?`) && kick(p.id)}
+                    onClick={() =>
+                      confirm(tr ? `${p.name} odadan atılsın mı?` : `Kick ${p.name} from the room?`) && kick(p.id)
+                    }
                   >
-                    At
+                    {tr ? 'At' : 'Kick'}
                   </button>
                 )}
                 {!p.connected ? (
-                  <span className="badge badge--off">bağlantı yok</span>
+                  <span className="badge badge--off">{tr ? 'bağlantı yok' : 'offline'}</span>
                 ) : p.isHost || p.controllerId || p.botDifficulty ? null : p.ready ? (
-                  <span className="badge badge--ready">✓ Hazır</span>
+                  <span className="badge badge--ready">{tr ? '✓ Hazır' : '✓ Ready'}</span>
                 ) : (
-                  <span className="badge">Bekliyor</span>
+                  <span className="badge">{tr ? 'Bekliyor' : 'Waiting'}</span>
                 )}
               </li>
             ))}
             {Array.from({ length: Math.max(0, MIN_PLAYERS - room.players.length) }, (_, i) => (
               <li key={`empty-${i}`} className="player-row player-row--empty">
-                Oyuncu veya bot bekleniyor…
+                {tr ? 'Oyuncu veya bot bekleniyor…' : 'Waiting for player or bot…'}
               </li>
             ))}
           </ul>
 
           {isHost && (
             <div className="local-add">
-              <span className="setting__label">🤖 Yapay zeka (Bot) ekle</span>
+              <span className="setting__label">{tr ? '🤖 Yapay zeka (Bot) ekle' : '🤖 Add AI Bot'}</span>
               <div className="row gap wrap">
                 {(['easy', 'normal', 'hard'] as const).map((diff) => (
                   <button
@@ -209,7 +243,7 @@ export function Lobby() {
                     disabled={full}
                     onClick={() => onAddBot(diff)}
                   >
-                    + {BOT_DIFFICULTY_LABELS[diff]} Bot
+                    + {botLabels[diff]} {tr ? 'Bot' : 'Bot'}
                   </button>
                 ))}
               </div>
@@ -217,36 +251,40 @@ export function Lobby() {
           )}
 
           <form className="local-add" onSubmit={onAddLocal}>
-            <span className="setting__label">Aynı cihazdan oyuncu ekle</span>
+            <span className="setting__label">{tr ? 'Aynı cihazdan oyuncu ekle' : 'Add local pass-and-play player'}</span>
             <div className="join-row">
               <input
                 className="local-add__input"
                 value={localName}
                 maxLength={NAME_MAX_LENGTH}
-                placeholder="Oyuncu adı"
+                placeholder={tr ? 'Oyuncu adı' : 'Player name'}
                 disabled={full}
-                aria-label="Yerel oyuncu adı"
+                aria-label={tr ? 'Yerel oyuncu adı' : 'Local player name'}
                 onChange={(e) => setLocalName(e.target.value)}
               />
               <button className="btn" type="submit" disabled={full || !localName.trim()}>
-                + Ekle
+                {tr ? '+ Ekle' : '+ Add'}
               </button>
             </div>
-            <span className="muted small">Bu ekranı paylaşan arkadaşların sırayla aynı cihazdan oynar.</span>
+            <span className="muted small">
+              {tr
+                ? 'Bu ekranı paylaşan arkadaşların sırayla aynı cihazdan oynar.'
+                : 'Friends sharing this screen take turns on the same device.'}
+            </span>
           </form>
         </section>
 
         <section className="card settings">
           <div className="card__head">
-            <h2>Ayarlar</h2>
-            {!isHost && <span className="muted small">Kurucu belirler</span>}
+            <h2>{tr ? 'Ayarlar' : 'Settings'}</h2>
+            {!isHost && <span className="muted small">{tr ? 'Kurucu belirler' : 'Host controls'}</span>}
           </div>
 
           <div className="setting">
-            <span className="setting__label">Harita modu</span>
+            <span className="setting__label">{tr ? 'Harita modu' : 'Map mode'}</span>
             <div className="preset-grid">
               {MAP_PRESET_OPTIONS.map((preset) => {
-                const info = MAP_PRESET_LABELS[preset];
+                const info = mapLabels[preset];
                 const active = room.settings.mapPreset === preset;
                 return (
                   <button
@@ -268,7 +306,7 @@ export function Lobby() {
           </div>
 
           <div className="setting">
-            <span className="setting__label">Oyuncu başına kare</span>
+            <span className="setting__label">{tr ? 'Oyuncu başına kare' : 'Cells per player'}</span>
             <div className="segmented">
               {CELLS_PER_PLAYER_OPTIONS.map((v) => (
                 <button
@@ -284,11 +322,13 @@ export function Lobby() {
                 </button>
               ))}
             </div>
-            <span className="muted small">Harita: {mapSize} ızgara</span>
+            <span className="muted small">
+              {tr ? `Harita: ${mapSize} ızgara` : `Map grid: ${mapSize}`}
+            </span>
           </div>
 
           <div className="setting">
-            <span className="setting__label">Hamle süresi</span>
+            <span className="setting__label">{tr ? 'Hamle süresi' : 'Turn timer'}</span>
             <div className="segmented">
               {TURN_SECONDS_OPTIONS.map((v) => (
                 <button
@@ -300,17 +340,49 @@ export function Lobby() {
                     updateSettings({ turnSeconds: v });
                   }}
                 >
-                  {v === 0 ? 'Sınırsız' : `${v} sn`}
+                  {v === 0 ? (tr ? 'Sınırsız' : 'None') : tr ? `${v} sn` : `${v}s`}
                 </button>
               ))}
             </div>
           </div>
 
           <ul className="mini-rules muted small">
-            <li>🌱 <b>Mazlum Bonusu:</b> Kendinden büyük bir rakibe saldırırken kazanma şansın +%12&apos;ye kadar artar.</li>
-            <li>🔥 <b>Galibiyet Serisi (Streak):</b> Üst üste kazandığın her savaş şansını +%4 artırır (tavan %70) ve ekstra enerji verir.</li>
-            <li>⚡ <b>Özel Güçler:</b> Biriken enerjiyle Keskin Göz (+%15 şans), Demir Kalkan, Çift Taarruz veya Sabotaj kullanabilirsin.</li>
-            <li>🔥 <b>Son Şans:</b> {COMEBACK_THRESHOLD} kareden azı kalan oyuncu 10 kare isteyebilir.</li>
+            {tr ? (
+              <>
+                <li>
+                  🌱 <b>Mazlum Bonusu:</b> Kendinden büyük bir rakibe saldırırken kazanma şansın +%12&apos;ye kadar
+                  artar.
+                </li>
+                <li>
+                  🔥 <b>Galibiyet Serisi (Streak):</b> Üst üste kazandığın her savaş şansını +%4 artırır (tavan %70) ve
+                  ekstra enerji verir.
+                </li>
+                <li>
+                  ⚡ <b>Özel Güçler:</b> Biriken enerjiyle Keskin Göz (+%15 şans), Demir Kalkan, Çift Taarruz veya
+                  Sabotaj kullanabilirsin.
+                </li>
+                <li>
+                  🔥 <b>Son Şans:</b> {COMEBACK_THRESHOLD} kareden azı kalan oyuncu 10 kare isteyebilir.
+                </li>
+              </>
+            ) : (
+              <>
+                <li>
+                  🌱 <b>Underdog Bonus:</b> Attacking a larger opponent boosts your win odds by up to +12%.
+                </li>
+                <li>
+                  🔥 <b>Win Streak:</b> Each consecutive win adds +4% odds (natural cap 70%) and grants bonus energy.
+                </li>
+                <li>
+                  ⚡ <b>Special Powers:</b> Spend energy on Keen Eye (+15% odds), Iron Shield, Double Strike, or
+                  Sabotage.
+                </li>
+                <li>
+                  🔥 <b>Last Stand:</b> Players with fewer than {COMEBACK_THRESHOLD} cells can still claim up to 10
+                  cells.
+                </li>
+              </>
+            )}
           </ul>
         </section>
       </div>
@@ -319,7 +391,7 @@ export function Lobby() {
         {isHost ? (
           <>
             <button className="btn btn--primary btn--lg" disabled={!!startBlocker || starting} onClick={onStart}>
-              {starting ? 'Başlatılıyor…' : 'Oyunu başlat'}
+              {starting ? (tr ? 'Başlatılıyor…' : 'Starting…') : tr ? 'Oyunu başlat' : 'Start match'}
             </button>
             {startBlocker && <span className="muted small">{startBlocker}</span>}
           </>
@@ -329,9 +401,11 @@ export function Lobby() {
               className={`btn btn--lg ${me?.ready ? 'btn--success' : 'btn--primary'}`}
               onClick={() => setReady(!me?.ready)}
             >
-              {me?.ready ? '✓ Hazırım (geri al)' : 'Hazırım'}
+              {me?.ready ? (tr ? '✓ Hazırım (geri al)' : '✓ Ready (cancel)') : tr ? 'Hazırım' : 'Ready'}
             </button>
-            <span className="muted small">Kurucu oyunu başlattığında harita açılacak.</span>
+            <span className="muted small">
+              {tr ? 'Kurucu oyunu başlattığında harita açılacak.' : 'The map will open once the host starts the match.'}
+            </span>
           </>
         )}
       </footer>

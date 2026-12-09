@@ -9,7 +9,7 @@ export type TurnStage = 'planning' | 'calling' | 'flipping';
 
 export type CoinSide = 'yazi' | 'tura';
 
-export type MapPreset = 'classic' | 'lakes' | 'bridges';
+export type MapPreset = 'classic' | 'lakes' | 'bridges' | 'islands' | 'fortress';
 
 export type BotDifficulty = 'easy' | 'normal' | 'hard';
 

@@ -1,5 +1,6 @@
 import { memo, useMemo, useState, type CSSProperties } from 'react';
 import { PLAYER_COLORS, type GameState, type PlayerView } from '@bolge/shared';
+import { useStore } from '../store';
 
 export interface BoardProps {
   game: GameState;
@@ -92,6 +93,7 @@ export const Board = memo(function Board(props: BoardProps) {
     onCellClick,
   } = props;
   const { width: w, height: h, owners } = game;
+  const lang = useStore((s) => s.lang);
   const edges = useEdges(owners, w, h);
   const labels = useLabels(owners, w);
   const changed = useMemo(() => new Set(game.lastChanged), [game.lastChanged]);
@@ -186,7 +188,7 @@ export const Board = memo(function Board(props: BoardProps) {
               } as CSSProperties
             }
           >
-            ⚔️ <b>{battleCenter.count}</b> kare
+            ⚔️ <b>{battleCenter.count}</b> {lang === 'tr' ? 'kare' : battleCenter.count === 1 ? 'cell' : 'cells'}
           </span>
         )}
       </div>

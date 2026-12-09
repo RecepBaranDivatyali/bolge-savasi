@@ -8,6 +8,7 @@ import {
   type PowerId,
 } from '@bolge/shared';
 import { useCounts, usePlayersBySeat } from '../hooks/useGame';
+import { POWER_TEXT, fmtPct, fmtSignedPct, translateServerError } from '../i18n';
 import { playClick } from '../sound';
 import { useStore } from '../store';
 import { ColorDot } from './PlayerName';
@@ -37,6 +38,8 @@ export function AttackPanel(p: Props) {
   const counts = useCounts();
   const bySeat = usePlayersBySeat();
   const usePower = useStore((s) => s.usePower);
+  const lang = useStore((s) => s.lang);
+  const tr = lang === 'tr';
   const me = bySeat.get(p.mySeat);
   const myCount = counts.get(p.mySeat) ?? 0;
   const comeback = isComeback(myCount);
@@ -45,6 +48,8 @@ export function AttackPanel(p: Props) {
   const winN = plan?.ok ? plan.winCells.length : 0;
   const lossN = plan?.ok ? plan.lossCells.length : 0;
   const energy = me?.energy ?? 0;
+  const powerLabels = POWER_TEXT[lang];
+  const cellWord = tr ? 'kare' : 'cells';
 
   const handlePower = async (power: PowerId) => {
     if (power === 'sabotage') {
@@ -58,16 +63,26 @@ export function AttackPanel(p: Props) {
   return (
     <section className="card attack">
       <div className="card__head">
-        <h2>Saldırı planla</h2>
+        <h2>{tr ? 'Saldırı planla' : 'Plan attack'}</h2>
         <div className="row gap">
           {me && me.streak > 0 && (
-            <span className="badge badge--streak" title={`Üst üste ${me.streak} galibiyet serisi`}>
-              🔥 {me.streak} Seri
+            <span
+              className="badge badge--streak"
+              title={tr ? `Üst üste ${me.streak} galibiyet serisi` : `${me.streak} consecutive wins`}
+            >
+              🔥 {me.streak} {tr ? 'Seri' : 'Streak'}
             </span>
           )}
           {comeback && (
-            <span className="badge badge--comeback" title={`10 kareden azın kaldığı için ${COMEBACK_AMOUNT} kare isteyebilirsin`}>
-              🔥 Son Şans
+            <span
+              className="badge badge--comeback"
+              title={
+                tr
+                  ? `10 kareden azın kaldığı için ${COMEBACK_AMOUNT} kare isteyebilirsin`
+                  : `Below 10 cells — you can request up to ${COMEBACK_AMOUNT} cells`
+              }
+            >
+              🔥 {tr ? 'Son Şans' : 'Last Stand'}
             </span>
           )}
         </div>
@@ -76,14 +91,18 @@ export function AttackPanel(p: Props) {
       {/* Özel Güçler ve Enerji Paneli */}
       <div className="power-box">
         <div className="power-box__head">
-          <span className="step__label">⚡ Özel Güçler</span>
-          <span className="energy-pill" title="Saldırı ve seri yaptıkça enerji kazanırsın">
-            ⚡ <b>{energy}</b>/{MAX_ENERGY} Enerji
+          <span className="step__label">{tr ? '⚡ Özel Güçler' : '⚡ Special Powers'}</span>
+          <span
+            className="energy-pill"
+            title={tr ? 'Saldırı ve seri yaptıkça enerji kazanırsın' : 'Earn energy from attacks and win streaks'}
+          >
+            ⚡ <b>{energy}</b>/{MAX_ENERGY} {tr ? 'Enerji' : 'Energy'}
           </span>
         </div>
         <div className="power-grid">
           {(Object.keys(POWER_CONFIG) as PowerId[]).map((pid) => {
             const cfg = POWER_CONFIG[pid];
+            const txt = powerLabels[pid];
             const isActive =
               (pid === 'lucky' && me?.luckyActive) ||
               (pid === 'shield' && me?.shielded) ||
@@ -100,20 +119,24 @@ export function AttackPanel(p: Props) {
                 onClick={() => handlePower(pid)}
                 title={
                   needsTarget
-                    ? `${cfg.desc} (Önce bir komşu hedef seçmelisin)`
-                    : cfg.desc
+                    ? tr
+                      ? `${txt.desc} (Önce bir komşu hedef seçmelisin)`
+                      : `${txt.desc} (Select a bordering target first)`
+                    : txt.desc
                 }
               >
                 <div className="power-btn__top">
                   <span className="power-btn__name">
-                    {cfg.icon} {cfg.name}
+                    {cfg.icon} {txt.name}
                   </span>
-                  <span className="power-btn__cost">{isActive ? 'Aktif' : `${cfg.cost}⚡`}</span>
+                  <span className="power-btn__cost">{isActive ? (tr ? 'Aktif' : 'Active') : `${cfg.cost}⚡`}</span>
                 </div>
                 <small className="power-btn__desc">
                   {pid === 'sabotage' && p.defender === null
-                    ? 'Önce aşağıdan komşu seç'
-                    : cfg.desc}
+                    ? tr
+                      ? 'Önce aşağıdan komşu seç'
+                      : 'Select a target below first'
+                    : txt.desc}
                 </small>
               </button>
             );
@@ -122,9 +145,9 @@ export function AttackPanel(p: Props) {
       </div>
 
       <div className="step">
-        <span className="step__label">1 · Hedef seç</span>
+        <span className="step__label">{tr ? '1 · Hedef seç' : '1 · Pick target'}</span>
         {p.targets.length === 0 ? (
-          <p className="muted small">Sınır komşun olan rakip yok.</p>
+          <p className="muted small">{tr ? 'Sınır komşun olan rakip yok.' : 'No bordering opponents.'}</p>
         ) : (
           <div className="target-list">
             {p.targets.map((seat) => {
@@ -155,8 +178,8 @@ export function AttackPanel(p: Props) {
                     {t.shielded && ' 🛡️'}
                     {t.streak > 0 && ` 🔥${t.streak}`}
                   </span>
-                  <span className="target__odds" title="Kazanma ihtimali">
-                    %{previewOdds.total}
+                  <span className="target__odds" title={tr ? 'Kazanma ihtimali' : 'Win odds'}>
+                    {fmtPct(previewOdds.total, lang)}
                   </span>
                   <b>{tCount}</b>
                 </button>
@@ -164,12 +187,16 @@ export function AttackPanel(p: Props) {
             })}
           </div>
         )}
-        <p className="muted small hint">İpucu: Haritada komşu bir rakibin karesine tıklayarak da seçebilirsin.</p>
+        <p className="muted small hint">
+          {tr
+            ? 'İpucu: Haritada komşu bir rakibin karesine tıklayarak da seçebilirsin.'
+            : 'Tip: You can also tap a bordering opponent directly on the map.'}
+        </p>
       </div>
 
       {def && (
         <div className="step">
-          <span className="step__label">2 · Ne kadar alan?</span>
+          <span className="step__label">{tr ? '2 · Ne kadar alan?' : '2 · How much territory?'}</span>
           <div className="segmented segmented--full">
             <button
               className={p.mode === 'amount' ? 'active' : ''}
@@ -178,7 +205,7 @@ export function AttackPanel(p: Props) {
                 p.onMode('amount');
               }}
             >
-              Miktar gir
+              {tr ? 'Miktar gir' : 'Set amount'}
             </button>
             <button
               className={p.mode === 'cells' ? 'active' : ''}
@@ -187,7 +214,7 @@ export function AttackPanel(p: Props) {
                 p.onMode('cells');
               }}
             >
-              Haritadan seç
+              {tr ? 'Haritadan seç' : 'Pick on map'}
             </button>
           </div>
 
@@ -200,13 +227,13 @@ export function AttackPanel(p: Props) {
                   playClick();
                   p.onAmount(p.amount - 1);
                 }}
-                aria-label="Azalt"
+                aria-label={tr ? 'Azalt' : 'Decrease'}
               >
                 −
               </button>
               <div className="amount__value">
                 <b>{p.amount}</b>
-                <span className="muted small">/ en fazla {p.cap}</span>
+                <span className="muted small">{tr ? `/ en fazla ${p.cap}` : `/ max ${p.cap}`}</span>
               </div>
               <button
                 className="btn btn--icon"
@@ -215,7 +242,7 @@ export function AttackPanel(p: Props) {
                   playClick();
                   p.onAmount(p.amount + 1);
                 }}
-                aria-label="Artır"
+                aria-label={tr ? 'Artır' : 'Increase'}
               >
                 +
               </button>
@@ -225,7 +252,7 @@ export function AttackPanel(p: Props) {
                 max={Math.max(1, p.cap)}
                 value={p.amount}
                 onChange={(e) => p.onAmount(Number(e.target.value))}
-                aria-label="İstenen kare sayısı"
+                aria-label={tr ? 'İstenen kare sayısı' : 'Requested cell count'}
               />
               <div className="row gap">
                 <button className="btn btn--sm btn--ghost" onClick={() => p.onAmount(Math.max(1, Math.round(p.cap / 4)))}>
@@ -235,49 +262,59 @@ export function AttackPanel(p: Props) {
                   ½
                 </button>
                 <button className="btn btn--sm btn--ghost" onClick={() => p.onAmount(p.cap)}>
-                  Maks
+                  {tr ? 'Maks' : 'Max'}
                 </button>
               </div>
             </div>
           ) : (
             <div className="cells-mode">
               <p className="small">
-                <b>{def.name}</b> bölgesinde, kendi sınırına bitişik karelere tıkla. Seçim tek parça olmalı ve rakibin
-                bölgesini bölmemeli.
+                {tr ? (
+                  <>
+                    <b>{def.name}</b> bölgesinde, kendi sınırına bitişik karelere tıkla. Seçim tek parça olmalı ve
+                    rakibin bölgesini bölmemeli.
+                  </>
+                ) : (
+                  <>
+                    Tap cells in <b>{def.name}</b>&apos;s territory bordering yours. Selection must stay contiguous
+                    without splitting their territory.
+                  </>
+                )}
               </p>
               <div className="row between">
                 <span>
-                  Seçili: <b>{p.selectedCount}</b> / {p.cap}
+                  {tr ? 'Seçili:' : 'Selected:'} <b>{p.selectedCount}</b> / {p.cap}
                 </span>
                 <button className="btn btn--sm btn--ghost" disabled={!p.selectedCount} onClick={p.onClearSelection}>
-                  Temizle
+                  {tr ? 'Temizle' : 'Clear'}
                 </button>
               </div>
             </div>
           )}
 
-          {plan && !plan.ok && <p className="warn small">{plan.error}</p>}
+          {plan && !plan.ok && <p className="warn small">{translateServerError(plan.error, lang)}</p>}
           {plan?.ok && (
             <>
               <div className="stakes">
                 <span
                   className={`stakes__odds ${plan.odds.total > 50 ? 'is-boosted' : plan.odds.total < 50 ? 'is-reduced' : ''}`}
-                  title="Yazı-tura kazanma ihtimalin"
+                  title={tr ? 'Yazı-tura kazanma ihtimalin' : 'Your coin-flip win odds'}
                 >
-                  %{plan.odds.total}
+                  {fmtPct(plan.odds.total, lang)}
                 </span>
                 <div className="stakes__win">
-                  <span>Kazanırsan</span>
+                  <span>{tr ? 'Kazanırsan' : 'If you win'}</span>
                   <b>+{winN}</b>
                   <small>
-                    {myCount} → {myCount + winN} kare
+                    {myCount} → {myCount + winN} {cellWord}
                   </small>
                 </div>
                 <div className="stakes__lose">
-                  <span>Kaybedersen</span>
+                  <span>{tr ? 'Kaybedersen' : 'If you lose'}</span>
                   <b>−{lossN}</b>
                   <small>
-                    {myCount} → {myCount - lossN} kare{myCount - lossN === 0 ? ' (elenirsin!)' : ''}
+                    {myCount} → {myCount - lossN} {cellWord}
+                    {myCount - lossN === 0 ? (tr ? ' (elenirsin!)' : ' (eliminated!)') : ''}
                   </small>
                 </div>
               </div>
@@ -288,21 +325,34 @@ export function AttackPanel(p: Props) {
                 plan.odds.luckyBonus > 0 ||
                 plan.odds.shieldPenalty > 0) && (
                 <div className="odds-breakdown">
-                  <span>Taban %{plan.odds.base}</span>
+                  <span>
+                    {tr ? 'Taban' : 'Base'} {fmtPct(plan.odds.base, lang)}
+                  </span>
                   {plan.odds.underdogBonus > 0 && (
-                    <span className="odds-tag odds-tag--pos">🌱 Küçüklük +%{plan.odds.underdogBonus}</span>
+                    <span className="odds-tag odds-tag--pos">
+                      🌱 {tr ? 'Küçüklük' : 'Underdog'} {fmtSignedPct(plan.odds.underdogBonus, lang, '+')}
+                    </span>
                   )}
                   {plan.odds.streakBonus > 0 && (
-                    <span className="odds-tag odds-tag--pos">🔥 Seri +%{plan.odds.streakBonus}</span>
+                    <span className="odds-tag odds-tag--pos">
+                      🔥 {tr ? 'Seri' : 'Streak'} {fmtSignedPct(plan.odds.streakBonus, lang, '+')}
+                    </span>
                   )}
                   {plan.odds.luckyBonus > 0 && (
-                    <span className="odds-tag odds-tag--pos">🎯 Keskin Göz +%{plan.odds.luckyBonus}</span>
+                    <span className="odds-tag odds-tag--pos">
+                      🎯 {tr ? 'Keskin Göz' : 'Keen Eye'} {fmtSignedPct(plan.odds.luckyBonus, lang, '+')}
+                    </span>
                   )}
                   {plan.odds.defenderStreakPenalty > 0 && (
-                    <span className="odds-tag odds-tag--neg">🔥 Rakip Serisi −%{plan.odds.defenderStreakPenalty}</span>
+                    <span className="odds-tag odds-tag--neg">
+                      🔥 {tr ? 'Rakip Serisi' : 'Rival Streak'}{' '}
+                      {fmtSignedPct(plan.odds.defenderStreakPenalty, lang, '−')}
+                    </span>
                   )}
                   {plan.odds.shieldPenalty > 0 && (
-                    <span className="odds-tag odds-tag--neg">🛡️ Rakip Kalkanı −%{plan.odds.shieldPenalty}</span>
+                    <span className="odds-tag odds-tag--neg">
+                      🛡️ {tr ? 'Rakip Kalkanı' : 'Rival Shield'} {fmtSignedPct(plan.odds.shieldPenalty, lang, '−')}
+                    </span>
                   )}
                 </div>
               )}
@@ -310,32 +360,60 @@ export function AttackPanel(p: Props) {
           )}
           {plan?.ok && plan.shieldTriggered && (
             <p className="warn small">
-              🛡️ Rakibin <b>Demir Kalkanı</b> aktif! Kazanırsan alacağın kare yarıya indi ({winN} kare) ve kalkanı kırılacak.
+              {tr ? (
+                <>
+                  🛡️ Rakibin <b>Demir Kalkanı</b> aktif! Kazanırsan alacağın kare yarıya indi ({winN} kare) ve kalkanı
+                  kırılacak.
+                </>
+              ) : (
+                <>
+                  🛡️ Opponent&apos;s <b>Iron Shield</b> is active! Your potential gain is halved ({winN}{' '}
+                  {winN === 1 ? 'cell' : 'cells'}) and the shield will break.
+                </>
+              )}
             </p>
           )}
           {plan?.ok && !plan.shieldTriggered && p.mode === 'amount' && winN < p.amount && (
-            <p className="warn small">Rakibin bölgesi bölünmeden en fazla {winN} kare alınabiliyor.</p>
+            <p className="warn small">
+              {tr
+                ? `Rakibin bölgesi bölünmeden en fazla ${winN} kare alınabiliyor.`
+                : `At most ${winN} ${winN === 1 ? 'cell' : 'cells'} can be taken without splitting their territory.`}
+            </p>
           )}
           {plan?.ok && lossN < winN && lossN < myCount && (
-            <p className="muted small">Kendi bölgen bölünmeden en fazla {lossN} kare kaybedebilirsin.</p>
+            <p className="muted small">
+              {tr
+                ? `Kendi bölgen bölünmeden en fazla ${lossN} kare kaybedebilirsin.`
+                : `At most ${lossN} ${lossN === 1 ? 'cell' : 'cells'} can be lost without splitting your territory.`}
+            </p>
           )}
         </div>
       )}
 
       <div className="attack__actions">
         <button className="btn btn--primary btn--lg" disabled={!plan?.ok || p.busy} onClick={p.onConfirm}>
-          Onayla → Yazı Tura {plan?.ok ? `(%${plan.odds.total})` : ''}
+          {tr ? 'Onayla → Yazı Tura' : 'Confirm → Coin Flip'} {plan?.ok ? `(${fmtPct(plan.odds.total, lang)})` : ''}
         </button>
         <button
           className="btn btn--ghost"
           disabled={p.busy || !p.canPass}
-          title={p.canPass ? undefined : 'Üst üste iki kez pas geçemezsin'}
+          title={
+            p.canPass
+              ? undefined
+              : tr
+                ? 'Üst üste iki kez pas geçemezsin'
+                : 'You cannot pass twice in a row'
+          }
           onClick={p.onPass}
         >
-          Pas geç
+          {tr ? 'Pas geç' : 'Pass'}
         </button>
       </div>
-      {!p.canPass && <p className="muted small attack__nopass">Geçen tur pas geçtin — bu tur saldırmak zorundasın.</p>}
+      {!p.canPass && (
+        <p className="muted small attack__nopass">
+          {tr ? 'Geçen tur pas geçtin — bu tur saldırmak zorundasın.' : 'You passed last turn — you must attack this turn.'}
+        </p>
+      )}
     </section>
   );
 }

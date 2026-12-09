@@ -1,17 +1,21 @@
 import { useEffect } from 'react';
 import { useCounts, useMe, usePlayersBySeat } from '../hooks/useGame';
+import type { Lang } from '../i18n';
 import { playVictory } from '../sound';
 import { useStore } from '../store';
 import { ColorDot } from './PlayerName';
 
-function duration(ms: number) {
+function duration(ms: number, lang: Lang) {
   const s = Math.round(ms / 1000);
   const m = Math.floor(s / 60);
-  return m ? `${m} dk ${s % 60} sn` : `${s} sn`;
+  if (lang === 'tr') return m ? `${m} dk ${s % 60} sn` : `${s} sn`;
+  return m ? `${m}m ${s % 60}s` : `${s}s`;
 }
 
 export function GameOver({ onHide }: { onHide: () => void }) {
   const room = useStore((s) => s.room)!;
+  const lang = useStore((s) => s.lang);
+  const tr = lang === 'tr';
   const game = room.game!;
   const { backToLobby, leaveRoom } = useStore.getState();
   const me = useMe();
@@ -36,13 +40,26 @@ export function GameOver({ onHide }: { onHide: () => void }) {
         <div className="gameover__trophy" style={{ '--pc': winner?.color ?? '#fff' } as React.CSSProperties}>
           🏆
         </div>
-        <h2>{iWon ? 'Haritanın hakimi sensin!' : winner ? `${winner.name} kazandı!` : 'Oyun sona erdi'}</h2>
+        <h2>
+          {iWon
+            ? tr
+              ? 'Haritanın hakimi sensin!'
+              : 'You conquered the map!'
+            : winner
+              ? tr
+                ? `${winner.name} kazandı!`
+                : `${winner.name} wins!`
+              : tr
+                ? 'Oyun sona erdi'
+                : 'Match over'}
+        </h2>
         <p className="muted">
-          {game.turnNumber} tur · {duration((game.endedAt ?? Date.now()) - game.startedAt)} · {attacks.length} saldırı
+          {game.turnNumber} {tr ? 'tur' : 'turns'} · {duration((game.endedAt ?? Date.now()) - game.startedAt, lang)} ·{' '}
+          {attacks.length} {tr ? 'saldırı' : 'attacks'}
           {biggest && biggest.kind === 'attack' && (
             <>
               {' '}
-              · En büyük hamle: {biggest.a.name} ({biggest.success ? '+' : '−'}
+              · {tr ? 'En büyük hamle:' : 'Biggest swing:'} {biggest.a.name} ({biggest.success ? '+' : '−'}
               {biggest.amount})
             </>
           )}
@@ -53,23 +70,32 @@ export function GameOver({ onHide }: { onHide: () => void }) {
             <thead>
               <tr>
                 <th>#</th>
-                <th>Oyuncu</th>
-                <th title="Oyun sonu kare sayısı">Kare</th>
-                <th title="Kazanılan / toplam saldırı">Saldırı</th>
-                <th title="Kazanılan / toplam savunma">Savunma</th>
-                <th title="En yüksek galibiyet serisi">En İyi Seri</th>
-                <th title="Kullanılan özel güç sayısı">Güç</th>
-                <th title="Kazanılan − kaybedilen kare">+/−</th>
-                <th title="Ulaşılan en yüksek kare sayısı">Zirve</th>
+                <th>{tr ? 'Oyuncu' : 'Player'}</th>
+                <th title={tr ? 'Oyun sonu kare sayısı' : 'Final cell count'}>{tr ? 'Kare' : 'Cells'}</th>
+                <th title={tr ? 'Kazanılan / toplam saldırı' : 'Attacks won / total'}>{tr ? 'Saldırı' : 'Attack'}</th>
+                <th title={tr ? 'Kazanılan / toplam savunma' : 'Defenses won / total'}>{tr ? 'Savunma' : 'Defend'}</th>
+                <th title={tr ? 'En yüksek galibiyet serisi' : 'Best win streak'}>{tr ? 'En İyi Seri' : 'Best Streak'}</th>
+                <th title={tr ? 'Kullanılan özel güç sayısı' : 'Special powers used'}>{tr ? 'Güç' : 'Powers'}</th>
+                <th title={tr ? 'Kazanılan − kaybedilen kare' : 'Cells gained − lost'}>+/−</th>
+                <th title={tr ? 'Ulaşılan en yüksek kare sayısı' : 'Peak territory size'}>{tr ? 'Zirve' : 'Peak'}</th>
               </tr>
             </thead>
             <tbody>
               {ranked.map((p) => (
                 <tr key={p.id} className={p.id === me?.id ? 'is-me' : ''}>
-                  <td>{p.stats.placement === 1 ? '🥇' : p.stats.placement === 2 ? '🥈' : p.stats.placement === 3 ? '🥉' : p.stats.placement}</td>
+                  <td>
+                    {p.stats.placement === 1
+                      ? '🥇'
+                      : p.stats.placement === 2
+                        ? '🥈'
+                        : p.stats.placement === 3
+                          ? '🥉'
+                          : p.stats.placement}
+                  </td>
                   <td className="stats__name">
-                    <ColorDot seat={p.seat} /> {p.botDifficulty ? '🤖 ' : ''}{p.name}
-                    {p.left && <span className="tag tag--warn">ayrıldı</span>}
+                    <ColorDot seat={p.seat} /> {p.botDifficulty ? '🤖 ' : ''}
+                    {p.name}
+                    {p.left && <span className="tag tag--warn">{tr ? 'ayrıldı' : 'left'}</span>}
                   </td>
                   <td>{counts.get(p.seat) ?? 0}</td>
                   <td>
@@ -81,7 +107,8 @@ export function GameOver({ onHide }: { onHide: () => void }) {
                   <td>{p.stats.bestStreak > 0 ? `🔥 ${p.stats.bestStreak}` : '—'}</td>
                   <td>{p.stats.powersUsed > 0 ? `⚡ ${p.stats.powersUsed}` : '—'}</td>
                   <td>
-                    <span className="win">+{p.stats.cellsGained}</span> <span className="lose">−{p.stats.cellsLost}</span>
+                    <span className="win">+{p.stats.cellsGained}</span>{' '}
+                    <span className="lose">−{p.stats.cellsLost}</span>
                   </td>
                   <td>{p.stats.peakCells}</td>
                 </tr>
@@ -93,17 +120,19 @@ export function GameOver({ onHide }: { onHide: () => void }) {
         <div className="gameover__actions">
           {me?.isHost ? (
             <button className="btn btn--primary btn--lg" onClick={() => backToLobby()}>
-              Tekrar oyna (lobiye dön)
+              {tr ? 'Tekrar oyna (lobiye dön)' : 'Play again (back to lobby)'}
             </button>
           ) : (
-            <span className="muted small">Kurucunun yeni oyun başlatması bekleniyor…</span>
+            <span className="muted small">
+              {tr ? 'Kurucunun yeni oyun başlatması bekleniyor…' : 'Waiting for host to start a new match…'}
+            </span>
           )}
           <div className="row gap">
             <button className="btn btn--ghost" onClick={onHide}>
-              Haritayı gör
+              {tr ? 'Haritayı gör' : 'View map'}
             </button>
             <button className="btn btn--ghost" onClick={leaveRoom}>
-              Ana menü
+              {tr ? 'Ana menü' : 'Main menu'}
             </button>
           </div>
         </div>

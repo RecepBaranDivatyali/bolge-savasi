@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { MAP_PRESET_LABELS, adjacentSeats, maxRequest, neighbors, planAttack } from '@bolge/shared';
+import { adjacentSeats, maxRequest, neighbors, planAttack } from '@bolge/shared';
 import { AttackPanel, type AttackMode } from '../components/AttackPanel';
 import { Board } from '../components/Board';
 import { CoinFlip } from '../components/CoinFlip';
 import { GameLog } from '../components/GameLog';
 import { GameOver } from '../components/GameOver';
+import { LangToggle } from '../components/LangToggle';
 import { Leaderboard } from '../components/Leaderboard';
 import { Logo } from '../components/Logo';
 import { PlayerName } from '../components/PlayerName';
 import { TurnBanner } from '../components/TurnBanner';
 import { useCounts, usePlayersBySeat, useSeatControl } from '../hooks/useGame';
+import { MAP_PRESET_TEXT, fmtPct, fmtSignedPct } from '../i18n';
 import { playClick, playTurnStart } from '../sound';
 import { useStore } from '../store';
 
@@ -18,6 +20,8 @@ const EMPTY = new Set<number>();
 export function Game() {
   const room = useStore((s) => s.room)!;
   const soundMuted = useStore((s) => s.soundMuted);
+  const lang = useStore((s) => s.lang);
+  const tr = lang === 'tr';
   const game = room.game!;
   const { propose, pass, leaveRoom, backToLobby, toast, toggleSound, sendDraft } = useStore.getState();
   // Tek cihazda çoklu oyuncu: sıra bu cihazdaki hangi oyuncudaysa tahta onun gözünden gösterilir
@@ -137,12 +141,19 @@ export function Game() {
         return;
       }
       const touches = neighbors(i, w, h).some((n) => owners[n] === mySeat || current.includes(n));
-      if (!touches) return toast('Seçtiğin kare kendi bölgene ya da seçimine bitişik olmalı.', 'info');
+      if (!touches) {
+        return toast(
+          tr ? 'Seçtiğin kare kendi bölgene ya da seçimine bitişik olmalı.' : 'Selected cell must border your territory or current selection.',
+          'info',
+        );
+      }
       const limit = mySeat !== null ? maxRequest(counts.get(mySeat) ?? 0, counts.get(o) ?? 0) : 0;
-      if (current.length >= limit) return toast(`En fazla ${limit} kare isteyebilirsin.`, 'info');
+      if (current.length >= limit) {
+        return toast(tr ? `En fazla ${limit} kare isteyebilirsin.` : `You can request at most ${limit} cells.`, 'info');
+      }
       setSelected([...current, i]);
     },
-    [owners, targetSet, defender, selected, mode, chooseDefender, prune, w, h, mySeat, counts, toast],
+    [owners, targetSet, defender, selected, mode, chooseDefender, prune, w, h, mySeat, counts, toast, tr],
   );
 
   const onConfirm = async () => {
@@ -163,8 +174,12 @@ export function Game() {
   const onLeave = () => {
     const msg =
       room.phase === 'playing' && mine.some((p) => !p.eliminated)
-        ? 'Oyundan ayrılırsan sıran hep atlanır ama bölgen haritada kalır. Emin misin?'
-        : 'Ana menüye dönmek istiyor musun?';
+        ? tr
+          ? 'Oyundan ayrılırsan sıran hep atlanır ama bölgen haritada kalır. Emin misin?'
+          : 'If you leave, your turns will be skipped while your territory remains on the map. Are you sure?'
+        : tr
+          ? 'Ana menüye dönmek istiyor musun?'
+          : 'Return to the main menu?';
     if (confirm(msg)) leaveRoom();
   };
 
@@ -194,7 +209,6 @@ export function Game() {
   } else if (planning && mySeat !== null) {
     focus = new Set([mySeat, ...targets]);
   } else if (room.phase === 'playing' && game.turnSeat >= 0) {
-    // Rakip henüz hedef seçmediyse sıradaki oyuncuyu ve komşularını hafifçe öne çıkar
     focus = new Set([game.turnSeat, ...adjacentSeats(owners, w, h, game.turnSeat)]);
   }
 
@@ -202,6 +216,7 @@ export function Game() {
   const current = bySeat.get(game.turnSeat);
   const watchedDefender = watchedAttack ? bySeat.get(watchedAttack.defenderSeat) : undefined;
   const attackerCount = current ? counts.get(current.seat) ?? 0 : 0;
+  const cellWord = tr ? 'kare' : 'cells';
 
   return (
     <div className="game">
@@ -209,9 +224,9 @@ export function Game() {
         <Logo />
         <div className="topbar__meta">
           <span className="chip">
-            Oda <b>{room.code}</b>
+            {tr ? 'Oda' : 'Room'} <b>{room.code}</b>
           </span>
-          <span className="chip">{MAP_PRESET_LABELS[room.settings.mapPreset].name}</span>
+          <span className="chip">{MAP_PRESET_TEXT[lang][room.settings.mapPreset].name}</span>
           {self && (
             <span className="chip">
               <span className="dot" style={{ background: self.color }} /> {self.name}
@@ -220,15 +235,16 @@ export function Game() {
           )}
         </div>
         <div className="row gap">
+          <LangToggle />
           <button
             className="btn btn--ghost btn--sm"
             onClick={toggleSound}
-            title={soundMuted ? 'Sesi aç' : 'Sesi kapat'}
+            title={soundMuted ? (tr ? 'Sesi aç' : 'Unmute') : tr ? 'Sesi kapat' : 'Mute'}
           >
             {soundMuted ? '🔇' : '🔊'}
           </button>
           <button className="btn btn--ghost btn--sm" onClick={onLeave}>
-            Çık
+            {tr ? 'Çık' : 'Exit'}
           </button>
         </div>
       </header>
@@ -238,10 +254,14 @@ export function Game() {
           <TurnBanner />
           {mine.length > 0 && mine.every((p) => p.eliminated) && room.phase === 'playing' && (
             <div className="spectator-banner row between">
-              <span>💀 Elendin — izleyici modundasın. Oyunu izlemeye devam edebilirsin.</span>
+              <span>
+                {tr
+                  ? '💀 Elendin — izleyici modundasın. Oyunu izlemeye devam edebilirsin.'
+                  : '💀 Eliminated — you are spectating. You can keep watching the match.'}
+              </span>
               {self?.isHost && !room.players.some((p) => !p.botDifficulty && !p.eliminated && !p.left) && (
                 <button className="btn btn--sm" onClick={() => backToLobby()}>
-                  Lobiye dön
+                  {tr ? 'Lobiye dön' : 'Back to lobby'}
                 </button>
               )}
             </div>
@@ -265,17 +285,22 @@ export function Game() {
           {(winCells.size > 0 || lossCells.size > 0) && (
             <div className="legend small">
               <span>
-                <i className="legend__win" /> Kazanılırsa el değiştirecek ({winCells.size} kare)
+                <i className="legend__win" />{' '}
+                {tr
+                  ? `Kazanılırsa el değiştirecek (${winCells.size} kare)`
+                  : `Gained on win (${winCells.size} ${winCells.size === 1 ? 'cell' : 'cells'})`}
               </span>
               <span>
-                <i className="legend__loss" /> Kaybedilirse el değiştirecek ({lossCells.size} kare)
+                <i className="legend__loss" />{' '}
+                {tr
+                  ? `Kaybedilirse el değiştirecek (${lossCells.size} kare)`
+                  : `Lost on defeat (${lossCells.size} ${lossCells.size === 1 ? 'cell' : 'cells'})`}
               </span>
             </div>
           )}
         </section>
 
         <aside className="game__side">
-          {/* Yazı-tura seçimi ve para dönme animasyonu haritayı kapatmadan sağ panelin en üstünde açılır */}
           <CoinFlip />
 
           {planning && mySeat !== null ? (
@@ -303,13 +328,19 @@ export function Game() {
           ) : room.phase === 'playing' && current && !myTurn && game.stage !== 'flipping' ? (
             <section className="card waiting waiting--live">
               <div className="card__head">
-                <h2>Canlı Hamle</h2>
+                <h2>{tr ? 'Canlı Hamle' : 'Live Move'}</h2>
                 <span className="badge badge--bot">
                   {game.stage === 'planning'
                     ? watchedAttack
-                      ? '🎯 Blok seçiyor'
-                      : '🤔 Düşünüyor'
-                    : '⚔️ Saldırı onaylandı'}
+                      ? tr
+                        ? '🎯 Blok seçiyor'
+                        : '🎯 Targeting'
+                      : tr
+                        ? '🤔 Düşünüyor'
+                        : '🤔 Thinking'
+                    : tr
+                      ? '⚔️ Saldırı onaylandı'
+                      : '⚔️ Attack locked'}
                 </span>
               </div>
 
@@ -320,28 +351,40 @@ export function Game() {
                     <PlayerName seat={watchedDefender.seat} name={watchedDefender.name} />
                   </p>
                   <p className="muted small">
-                    Haritada işaretli <b>{watchedAttack.winCells.length} kare</b> için{' '}
-                    {game.stage === 'planning' ? 'hedef ayarlanıyor…' : 'yazı-tura seçiliyor…'}
+                    {tr ? (
+                      <>
+                        Haritada işaretli <b>{watchedAttack.winCells.length} kare</b> için{' '}
+                        {game.stage === 'planning' ? 'hedef ayarlanıyor…' : 'yazı-tura seçiliyor…'}
+                      </>
+                    ) : (
+                      <>
+                        {game.stage === 'planning' ? 'Planning attack for' : 'Calling coin flip for'}{' '}
+                        <b>
+                          {watchedAttack.winCells.length} {watchedAttack.winCells.length === 1 ? 'cell' : 'cells'}
+                        </b>
+                        …
+                      </>
+                    )}
                   </p>
                   <div className="stakes">
                     <span
                       className={`stakes__odds ${watchedAttack.odds.total > 50 ? 'is-boosted' : watchedAttack.odds.total < 50 ? 'is-reduced' : ''}`}
-                      title="Kazanma ihtimali"
+                      title={tr ? 'Kazanma ihtimali' : 'Win odds'}
                     >
-                      %{watchedAttack.odds.total}
+                      {fmtPct(watchedAttack.odds.total, lang)}
                     </span>
                     <div className="stakes__win">
-                      <span>Kazanırsa</span>
+                      <span>{tr ? 'Kazanırsa' : 'On win'}</span>
                       <b>+{watchedAttack.winCells.length}</b>
                       <small>
-                        {attackerCount} → {attackerCount + watchedAttack.winCells.length} kare
+                        {attackerCount} → {attackerCount + watchedAttack.winCells.length} {cellWord}
                       </small>
                     </div>
                     <div className="stakes__lose">
-                      <span>Kaybederse</span>
+                      <span>{tr ? 'Kaybederse' : 'On loss'}</span>
                       <b>−{watchedAttack.lossCells.length}</b>
                       <small>
-                        {attackerCount} → {attackerCount - watchedAttack.lossCells.length} kare
+                        {attackerCount} → {attackerCount - watchedAttack.lossCells.length} {cellWord}
                       </small>
                     </div>
                   </div>
@@ -351,29 +394,44 @@ export function Game() {
                     watchedAttack.odds.luckyBonus > 0 ||
                     watchedAttack.odds.shieldPenalty > 0) && (
                     <div className="odds-breakdown">
-                      <span>Taban %{watchedAttack.odds.base}</span>
+                      <span>
+                        {tr ? 'Taban' : 'Base'} {fmtPct(watchedAttack.odds.base, lang)}
+                      </span>
                       {watchedAttack.odds.underdogBonus > 0 && (
-                        <span className="odds-tag odds-tag--pos">🌱 Küçüklük +%{watchedAttack.odds.underdogBonus}</span>
+                        <span className="odds-tag odds-tag--pos">
+                          🌱 {tr ? 'Küçüklük' : 'Underdog'} {fmtSignedPct(watchedAttack.odds.underdogBonus, lang, '+')}
+                        </span>
                       )}
                       {watchedAttack.odds.streakBonus > 0 && (
-                        <span className="odds-tag odds-tag--pos">🔥 Seri +%{watchedAttack.odds.streakBonus}</span>
+                        <span className="odds-tag odds-tag--pos">
+                          🔥 {tr ? 'Seri' : 'Streak'} {fmtSignedPct(watchedAttack.odds.streakBonus, lang, '+')}
+                        </span>
                       )}
                       {watchedAttack.odds.luckyBonus > 0 && (
-                        <span className="odds-tag odds-tag--pos">🎯 Keskin Göz +%{watchedAttack.odds.luckyBonus}</span>
+                        <span className="odds-tag odds-tag--pos">
+                          🎯 {tr ? 'Keskin Göz' : 'Keen Eye'} {fmtSignedPct(watchedAttack.odds.luckyBonus, lang, '+')}
+                        </span>
                       )}
                       {watchedAttack.odds.defenderStreakPenalty > 0 && (
-                        <span className="odds-tag odds-tag--neg">🔥 Rakip Serisi −%{watchedAttack.odds.defenderStreakPenalty}</span>
+                        <span className="odds-tag odds-tag--neg">
+                          🔥 {tr ? 'Rakip Serisi' : 'Rival Streak'}{' '}
+                          {fmtSignedPct(watchedAttack.odds.defenderStreakPenalty, lang, '−')}
+                        </span>
                       )}
                       {watchedAttack.odds.shieldPenalty > 0 && (
-                        <span className="odds-tag odds-tag--neg">🛡️ Kalkan −%{watchedAttack.odds.shieldPenalty}</span>
+                        <span className="odds-tag odds-tag--neg">
+                          🛡️ {tr ? 'Kalkan' : 'Shield'} {fmtSignedPct(watchedAttack.odds.shieldPenalty, lang, '−')}
+                        </span>
                       )}
                     </div>
                   )}
                 </div>
               ) : (
                 <p>
-                  <PlayerName seat={current.seat} name={current.name} /> komşu bölgeleri inceliyor ve saldıracağı blokları
-                  seçiyor…
+                  <PlayerName seat={current.seat} name={current.name} />{' '}
+                  {tr
+                    ? 'komşu bölgeleri inceliyor ve saldıracağı blokları seçiyor…'
+                    : 'is scouting neighboring territories and choosing a target…'}
                 </p>
               )}
             </section>
@@ -386,7 +444,7 @@ export function Game() {
       {room.phase === 'finished' &&
         (hideOver ? (
           <button className="btn btn--primary results-fab" onClick={() => setHideOver(false)}>
-            🏆 Sonuçlar
+            {tr ? '🏆 Sonuçlar' : '🏆 Results'}
           </button>
         ) : (
           <GameOver onHide={() => setHideOver(true)} />

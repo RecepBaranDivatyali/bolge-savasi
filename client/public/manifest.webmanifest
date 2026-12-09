@@ -1,8 +1,8 @@
 {
-  "name": "Territory War - Bölge Savaşı",
+  "name": "Territory War",
   "short_name": "Territory War",
-  "description": "Çok oyunculu, sıra tabanlı ızgara bölge ele geçirme ve strateji oyunu.",
-  "lang": "tr",
+  "description": "Multiplayer turn-based grid territory conquest and coin-flip strategy game.",
+  "lang": "en",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -8,8 +8,9 @@ import type {
   RoomView,
   SessionInfo,
 } from '@bolge/shared';
+import { applyDocumentLang, detectInitialLang, saveLang, translateServerError, type Lang } from './i18n';
 import { socket } from './socket';
-import { isSoundMuted, playPowerSound, setSoundMuted } from './sound';
+import { isSoundMuted, playPowerSound, playSabotageSound, setSoundMuted } from './sound';
 
 const SESSION_KEY = 'bolge:session';
 const NAME_KEY = 'bolge:name';
@@ -48,11 +49,13 @@ interface Store {
   /** sunucuSaati - istemciSaati (ms) */
   clockOffset: number;
   savedName: string;
+  lang: Lang;
   soundMuted: boolean;
   toasts: Toast[];
 
   toast: (text: string, tone?: Toast['tone']) => void;
   dismissToast: (id: number) => void;
+  setLang: (lang: Lang) => void;
   toggleSound: () => void;
 
   createRoom: (name: string) => Promise<boolean>;
@@ -79,26 +82,30 @@ let toastSeq = 0;
 /** Oda kurma/katılma isteği yanıt bekliyor mu (oda durumu ack'ten önce gelebilir) */
 let entering = false;
 
+const initialLang = detectInitialLang();
+applyDocumentLang(initialLang);
+
 export const useStore = create<Store>((set, get) => {
   /** Ack'li bir olayı gönderir, hata varsa bildirim gösterir. */
   const run = async (fn: () => Promise<AckResult>): Promise<boolean> => {
+    const lang = get().lang;
     if (!socket.connected) {
-      get().toast('Sunucuya bağlı değilsin, yeniden bağlanılıyor…');
+      get().toast(lang === 'tr' ? 'Sunucuya bağlı değilsin, yeniden bağlanılıyor…' : 'Not connected to server, reconnecting…');
       return false;
     }
     try {
       const res = await fn();
-      if (!res.ok) get().toast(res.error);
+      if (!res.ok) get().toast(translateServerError(res.error, lang));
       return res.ok;
     } catch {
-      get().toast('Sunucu yanıt vermedi.');
+      get().toast(lang === 'tr' ? 'Sunucu yanıt vermedi.' : 'Server did not respond.');
       return false;
     }
   };
 
   const enterRoom = (name: string, res: ({ ok: true } & SessionInfo) | { ok: false; error: string }) => {
     if (!res.ok) {
-      get().toast(res.error);
+      get().toast(translateServerError(res.error, get().lang));
       return false;
     }
     const session = { code: res.code, playerId: res.playerId, token: res.token };
@@ -116,6 +123,7 @@ export const useStore = create<Store>((set, get) => {
     room: null,
     clockOffset: 0,
     savedName: load<string>(NAME_KEY) ?? '',
+    lang: initialLang,
     soundMuted: isSoundMuted(),
     toasts: [],
 
@@ -125,6 +133,10 @@ export const useStore = create<Store>((set, get) => {
       setTimeout(() => get().dismissToast(id), 4000);
     },
     dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+    setLang: (lang) => {
+      saveLang(lang);
+      set({ lang });
+    },
     toggleSound: () => {
       const next = !get().soundMuted;
       setSoundMuted(next);
@@ -132,20 +144,28 @@ export const useStore = create<Store>((set, get) => {
     },
 
     createRoom: async (name) => {
-      if (!socket.connected) return (get().toast('Sunucuya bağlanılamadı.'), false);
+      const lang = get().lang;
+      if (!socket.connected)
+        return (get().toast(lang === 'tr' ? 'Sunucuya bağlanılamadı.' : 'Could not connect to server.'), false);
       entering = true;
       const res = await socket.timeout(8000).emitWithAck('room:create', { name }).catch(() => null);
       entering = false;
       if (!res?.ok) set({ room: null });
-      return res ? enterRoom(name, res) : (get().toast('Sunucu yanıt vermedi.'), false);
+      return res
+        ? enterRoom(name, res)
+        : (get().toast(lang === 'tr' ? 'Sunucu yanıt vermedi.' : 'Server did not respond.'), false);
     },
     joinRoom: async (code, name) => {
-      if (!socket.connected) return (get().toast('Sunucuya bağlanılamadı.'), false);
+      const lang = get().lang;
+      if (!socket.connected)
+        return (get().toast(lang === 'tr' ? 'Sunucuya bağlanılamadı.' : 'Could not connect to server.'), false);
       entering = true;
       const res = await socket.timeout(8000).emitWithAck('room:join', { code, name }).catch(() => null);
       entering = false;
       if (!res?.ok) set({ room: null });
-      return res ? enterRoom(name, res) : (get().toast('Sunucu yanıt vermedi.'), false);
+      return res
+        ? enterRoom(name, res)
+        : (get().toast(lang === 'tr' ? 'Sunucu yanıt vermedi.' : 'Server did not respond.'), false);
     },
     leaveRoom: () => {
       socket.emit('room:leave');
@@ -171,7 +191,10 @@ export const useStore = create<Store>((set, get) => {
     pass: () => run(() => socket.timeout(8000).emitWithAck('game:pass')),
     usePower: async (power, targetSeat) => {
       const ok = await run(() => socket.timeout(8000).emitWithAck('game:power', { power, targetSeat }));
-      if (ok) playPowerSound();
+      if (ok) {
+        if (power === 'sabotage') playSabotageSound();
+        else playPowerSound();
+      }
       return ok;
     },
   };
@@ -209,8 +232,9 @@ socket.on('room:state', (room) => {
 
 socket.on('room:kicked', ({ reason }) => {
   // Oturum diğer sekmede yaşamaya devam ediyor; localStorage'a dokunma.
+  const { lang } = useStore.getState();
   useStore.setState({ session: null, room: null });
-  useStore.getState().toast(reason, 'info');
+  useStore.getState().toast(translateServerError(reason, lang), 'info');
 });
 
 if (socket.connected) tryRejoin();

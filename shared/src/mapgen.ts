@@ -37,7 +37,9 @@ export function generateMap(
       ? 0
       : preset === 'lakes'
         ? Math.max(2, Math.round(cellsPerPlayer * 0.2))
-        : Math.max(3, Math.round(cellsPerPlayer * 0.25));
+        : preset === 'islands'
+          ? Math.max(4, Math.round(cellsPerPlayer * 0.3))
+          : Math.max(3, Math.round(cellsPerPlayer * 0.25));
 
   const allocPerPlayer = cellsPerPlayer + extra;
 
@@ -148,6 +150,24 @@ function scoreCarveCandidate(
     const onOuterRim = x === 0 || x === w - 1 || y === 0 || y === h - 1 ? -4 : 2;
     const lakeCluster = waterNeighbors >= 1 && waterNeighbors <= 2 ? 5 : 0;
     return onOuterRim + lakeCluster + enemyNeighbors * 2 - distCenter * 0.35;
+  }
+
+  if (preset === 'islands') {
+    // Takımadalar: dış kenarlardan içeri koylar oyar, bölgeleri yarımada/ada zincirine dönüştürür
+    const onOuterRim = x === 0 || x === w - 1 || y === 0 || y === h - 1 ? 6 : 0;
+    const cornerBoost = (x <= 1 || x >= w - 2) && (y <= 1 || y >= h - 2) ? 4 : 0;
+    const bayGrow = waterNeighbors >= 1 && waterNeighbors <= 2 ? 5 : waterNeighbors >= 3 ? -2 : 0;
+    const wave = (x + y) % 2 === 0 ? 1.5 : 0;
+    return onOuterRim + cornerBoost + bayGrow + enemyNeighbors * 3 + wave;
+  }
+
+  if (preset === 'fortress') {
+    // Kale Surları: merkezin etrafında dairesel hendek halkası oyarak merkez kaleyi dış halkadan ayırır
+    const distCenter = Math.hypot(x - cx, y - cy);
+    const ringRadius = Math.max(1.8, Math.min(w, h) * 0.29);
+    const ringProximity = Math.max(0, 8 - Math.abs(distCenter - ringRadius) * 3.2);
+    const moatChain = waterNeighbors >= 1 && waterNeighbors <= 2 ? 4 : 0;
+    return ringProximity + moatChain + enemyNeighbors * 2.5;
   }
 
   // 'bridges' (Boğazlar & Köprüler): oyuncular arası sınırları oyarak dar geçitler/köprüler bırakır
